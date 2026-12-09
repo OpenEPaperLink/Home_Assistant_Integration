@@ -15,6 +15,7 @@ import probatio as vol
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.config_entries import (
+    ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlow,
@@ -43,8 +44,8 @@ from .const import (
     OPT_BUTTON_DEBOUNCE,
     OPT_HIDE_OEPL_CONTENT_TAGS,
     OPT_NFC_DEBOUNCE,
+    OPT_REDRAW_AFTER_RESTART,
 )
-from .coordinator import APConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -351,10 +352,47 @@ class OpenEPaperLinkConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(
-        config_entry: APConfigEntry,  # noqa: ARG004
-    ) -> OpenEPaperLinkOptionsFlow:
-        """Return the options flow."""
+        config_entry: ConfigEntry,
+    ) -> OptionsFlow:
+        """Return the options flow for an Access Point or an ATC tag."""
+        if CONF_HOST not in config_entry.data:
+            return ATCOptionsFlow()
         return OpenEPaperLinkOptionsFlow()
+
+
+class ATCOptionsFlow(OptionsFlow):
+    """Handle the options of a tag running ATC firmware.
+
+    Read when they are needed rather than at setup, so changing them does not
+    reload the entry, which would cost the tag a connection.
+    """
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show the ATC options."""
+        return await self.async_step_atc(user_input)
+
+    async def async_step_atc(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage the options."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+
+        return self.async_show_form(
+            step_id="atc",
+            data_schema=vol.Schema(
+                {
+                    vol.Optional(
+                        OPT_REDRAW_AFTER_RESTART,
+                        default=self.config_entry.options.get(
+                            OPT_REDRAW_AFTER_RESTART, False
+                        ),
+                    ): bool,
+                }
+            ),
+        )
 
 
 class OpenEPaperLinkOptionsFlow(OptionsFlow):

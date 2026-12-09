@@ -1653,7 +1653,7 @@ dev = [
 dev = [
     { name = "mypy", specifier = "==1.18.2" },
     { name = "odl-renderer", specifier = "==0.5.15" },
-    { name = "py-atc-ble-oepl", specifier = "==1.0.0" },
+    { name = "py-atc-ble-oepl", specifier = "==1.1.0" },
     { name = "py-oepl", extras = ["dither"], specifier = "==1.0.2" },
     { name = "pytest-cov", specifier = "==7.1.0" },
     { name = "pytest-homeassistant", extras = ["bluetooth"], specifier = "==2026.11.0b6" },
@@ -1896,7 +1896,7 @@ wheels = [
 
 [[package]]
 name = "py-atc-ble-oepl"
-version = "1.0.0"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bleak" },
@@ -1905,9 +1905,9 @@ dependencies = [
     { name = "numpy" },
     { name = "pillow" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e0/cb/726c9d7530a1679ba77a311e84345f565832f78e0c4cb4b605346c3a0a53/py_atc_ble_oepl-1.0.0.tar.gz", hash = "sha256:637cbdbd91372a939c450ed3967f8b4f0f4225525785e828ede692615a67f9ce", size = 116203, upload-time = "2026-11-11T17:08:54.507Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e4/62/e2ec2a224cfa60b24bdca93a0297376c7aaebfb7b9a8e55f806ec17f5bd5/py_atc_ble_oepl-1.1.0.tar.gz", hash = "sha256:4bcb0068525fbb49eff2933340c9d78e3c263a8a55546f86935ab95c19144f97", size = 119564, upload-time = "2026-12-09T12:08:41.648Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6b/0b/7dd0f97a3eee894636bc968d92548829d9d2725188694b13cd551d12e190/py_atc_ble_oepl-1.0.0-py3-none-any.whl", hash = "sha256:22bfe42645541975e24232d03719960c2fe6a927746613807ef2005d49e33e59", size = 43936, upload-time = "2026-11-11T17:08:53.016Z" },
+    { url = "https://files.pythonhosted.org/packages/8a/49/6ee9af50b14e56e4f3d35880c13c980496b3093745d574f1f61546a625ac/py_atc_ble_oepl-1.1.0-py3-none-any.whl", hash = "sha256:d66feda8b84d6f512d973feafffc6e12615c5bc653b8ab958d4e2d188a112577", size = 45859, upload-time = "2026-12-09T12:08:40.347Z" },
 ]
 
 [[package]]

@@ -28,6 +28,8 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from oepl import TagCapability
 
+from . import atc_event
+from .atc_coordinator import ATCConfigEntry, ATCRuntimeData
 from .const import SIGNAL_TAG_INTERACTION
 from .coordinator import APConfigEntry, APCoordinator
 from .entity import OpenEPaperLinkTagEntity, async_remove_ap_display_entities
@@ -73,10 +75,13 @@ def _supported(coordinator: APCoordinator, mac: str, key: str) -> bool:
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: APConfigEntry,
+    entry: APConfigEntry | ATCConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up event entities per tag."""
+    """Set up event entities per tag, or for an ATC tag."""
+    if isinstance(entry.runtime_data, ATCRuntimeData):
+        await atc_event.async_setup_entry(hass, entry, async_add_entities)
+        return
     coordinator = entry.runtime_data
     known: set[str] = set()
 

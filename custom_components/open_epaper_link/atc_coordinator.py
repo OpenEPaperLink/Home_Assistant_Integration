@@ -13,11 +13,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import override
 
 import aiohttp
+from epaper_dithering import DitherMode
 from homeassistant.components.bluetooth import (
     BluetoothChange,
     BluetoothScanningMode,
@@ -29,11 +31,15 @@ from homeassistant.components.bluetooth.passive_update_coordinator import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util.hass_dict import HassKey
 from oepl import format_tag_firmware_version
+from PIL.Image import Image
 from py_atc_ble_oepl import (
+    BLANK_IMAGE_CRC,
     FIRMWARE_URL,
     MANUFACTURER_ID,
     AdvertisingData,
@@ -43,9 +49,10 @@ from py_atc_ble_oepl import (
     DeviceCapabilities,
     DeviceConfig,
     FirmwareError,
+    WakeReason,
 )
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_ATC_WAKE
 
 _LOGGER = logging.getLogger(__package__)
 
@@ -63,6 +70,24 @@ class ATCRuntimeData:
     capabilities: DeviceCapabilities
     # A newer upload supersedes an older rather than queueing behind it.
     upload_task: asyncio.Task[None] | None = None
+    # The last image the tag accepted and how it was dithered, so it can be
+    # drawn again if the tag loses it. Kept in memory only.
+    last_drawn: tuple[Image, DitherMode] | None = None
+
+
+# Which event entity a wake reason belongs to, and the event it fires there.
+# The rest -- timed, network scan, a refused firmware update -- are not
+# something anyone pressed or anything an automation can act on.
+WAKE_EVENTS: dict[int, tuple[str, str]] = {
+    WakeReason.GPIO: ("gpio", "gpio"),
+    WakeReason.NFC: ("nfc", "nfc"),
+    WakeReason.BUTTON1: ("button", "button1"),
+    WakeReason.BUTTON2: ("button", "button2"),
+    WakeReason.BUTTON3: ("button", "button3"),
+    WakeReason.BOOT: ("restart", "boot"),
+    WakeReason.FIRST_BOOT: ("restart", "boot"),
+    WakeReason.WATCHDOG_RESET: ("restart", "watchdog"),
+}
 
 
 @dataclass
@@ -100,6 +125,10 @@ class ATCCoordinator(PassiveBluetoothDataUpdateCoordinator):
         # /current/<mac>.raw, so the only picture we can show is the one we
         # last drew.
         self.rendered: bytes | None = None
+        # The image CRC the tag advertises while it shows what we last sent.
+        self.drawn_crc: int | None = None
+        # Called when the tag stops showing that image and shows nothing.
+        self.on_image_lost: Callable[[], None] | None = None
 
     @callback
     def async_set_rendered(self, image: bytes) -> None:
@@ -132,8 +161,77 @@ class ATCCoordinator(PassiveBluetoothDataUpdateCoordinator):
                 )
                 if previous is None or previous.fw_version != advertisement.fw_version:
                     self._async_sync_firmware_version(advertisement.fw_version)
+                if previous is not None:
+                    self._async_check_wake(previous, advertisement)
+                    self._async_check_image(previous, advertisement)
 
         super()._async_handle_bluetooth_event(service_info, change)
+
+    @callback
+    def _async_check_wake(
+        self, previous: AdvertisingData, advertisement: AdvertisingData
+    ) -> None:
+        """Fire an event when the tag advertises a new wake reason.
+
+        An advertisement cannot be acknowledged, so the tag repeats the reason
+        for a while and counts events in the same byte. A change of reason or
+        count is a new event; the same one again is the same event. The first
+        advertisement after startup has nothing to compare with, so whatever
+        it carries happened before we were listening.
+        """
+        reason = advertisement.wake_reason
+        if reason is None or previous.wake_reason is None:
+            return
+        if (reason, advertisement.wake_counter) == (
+            previous.wake_reason,
+            previous.wake_counter,
+        ):
+            return
+        if (event := WAKE_EVENTS.get(reason)) is None:
+            return
+        key, event_type = event
+        self._async_enable_speculative_entity(key)
+        async_dispatcher_send(
+            self.hass, f"{SIGNAL_ATC_WAKE}_{self.entry_id}", event_type
+        )
+
+    @callback
+    def _async_enable_speculative_entity(self, key: str) -> None:
+        """Enable an event entity created disabled, once it fires for real.
+
+        As for tags behind an Access Point: nothing says whether this unit has
+        buttons or a GPIO wired, so those start disabled. Only entities this
+        integration disabled are touched.
+        """
+        registry = er.async_get(self.hass)
+        entity_id = registry.async_get_entity_id(
+            "event", DOMAIN, f"{self.entry_id}_{key}"
+        )
+        if entity_id is None or (record := registry.async_get(entity_id)) is None:
+            return
+        if record.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            _LOGGER.debug("Enabling %s after a real event", entity_id)
+            registry.async_update_entity(entity_id, disabled_by=None)
+
+    @callback
+    def _async_check_image(
+        self, previous: AdvertisingData, advertisement: AdvertisingData
+    ) -> None:
+        """Notice the tag losing the image we sent it.
+
+        Only a change from our image to nothing counts. Anything else drawing
+        on the tag changes the CRC to something other than ours, and then
+        what it shows is no longer ours to restore; a redraw that fails leaves
+        the tag blank without changing again, so it is not retried forever.
+        """
+        if (
+            self.drawn_crc is not None
+            and previous.image_crc == self.drawn_crc
+            and advertisement.image_crc == BLANK_IMAGE_CRC
+        ):
+            _LOGGER.debug("%s no longer shows the image last sent", self.address)
+            if self.on_image_lost is not None:
+                self.on_image_lost()
 
     @callback
     def _async_sync_firmware_version(self, version: int) -> None:

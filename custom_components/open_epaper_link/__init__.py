@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from functools import partial
 from typing import TypeIs
 
 from homeassistant.components.bluetooth import async_ble_device_from_address
@@ -21,13 +22,14 @@ from .migration import (
     async_migrate_entry_title,
     async_migrate_registries,
 )
-from .services import async_register_services
+from .services import async_redraw_atc, async_register_services
 
 type OpenEPaperLinkConfigEntry = APConfigEntry | ATCConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 
 ATC_PLATFORMS: list[Platform] = [
+    Platform.EVENT,
     Platform.IMAGE,
     Platform.SENSOR,
     Platform.UPDATE,
@@ -121,6 +123,7 @@ async def _async_setup_atc_entry(hass: HomeAssistant, entry: ATCConfigEntry) -> 
         device=device,
         capabilities=capabilities,
     )
+    coordinator.on_image_lost = partial(async_redraw_atc, hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, ATC_PLATFORMS)
     # Started last, so entities are subscribed before advertisements arrive.
     entry.async_on_unload(coordinator.async_start())
