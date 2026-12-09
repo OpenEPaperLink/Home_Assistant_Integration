@@ -54,6 +54,15 @@
           "button_debounce": "Ignore repeated button events within this window. The Access Point repeats a wake-up reason on every check-in.",
           "nfc_debounce": "Ignore repeated NFC scans within this window."
         }
+      },
+      "atc": {
+        "title": "Options",
+        "data": {
+          "redraw_after_restart": "Redraw after restart"
+        },
+        "data_description": {
+          "redraw_after_restart": "When the tag advertises that it lost the image last sent to it, for example after a restart, send that image again. Only images drawn since Home Assistant started can be resent."
+        }
       }
     }
   },
@@ -380,7 +389,8 @@
           "event_type": {
             "state": {
               "button1": "Button 1",
-              "button2": "Button 2"
+              "button2": "Button 2",
+              "button3": "Button 3"
             }
           }
         }
@@ -401,6 +411,17 @@
           "event_type": {
             "state": {
               "gpio": "Triggered"
+            }
+          }
+        }
+      },
+      "restart": {
+        "name": "Restart",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "boot": "Booted",
+              "watchdog": "Watchdog reset"
             }
           }
         }

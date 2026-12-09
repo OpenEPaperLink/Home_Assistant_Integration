@@ -23,6 +23,8 @@ OPT_BLACKLISTED_TAGS: Final = "blacklisted_tags"
 OPT_HIDE_OEPL_CONTENT_TAGS: Final = "hide_oepl_content_tags"
 OPT_BUTTON_DEBOUNCE: Final = "button_debounce"
 OPT_NFC_DEBOUNCE: Final = "nfc_debounce"
+# Redraw an ATC tag's last image when it advertises that it lost it.
+OPT_REDRAW_AFTER_RESTART: Final = "redraw_after_restart"
 # Semicolon-separated extra font directories for drawcustom.
 OPT_CUSTOM_FONT_DIRS: Final = "custom_font_dirs"
 
@@ -33,6 +35,8 @@ DEFAULT_NFC_DEBOUNCE: Final = 1.0
 # event platform. The pre-4.0 integration fired a custom bus event for device
 # triggers instead; event entities replace both.
 SIGNAL_TAG_INTERACTION: Final = f"{DOMAIN}_tag_interaction"
+# The same for a tag running ATC firmware, read from its advertisements.
+SIGNAL_ATC_WAKE: Final = f"{DOMAIN}_atc_wake"
 
 # Dispatcher signal fired when any config entry loads or unloads, so sibling
 # entries can re-evaluate which of them owns each mesh tag.

@@ -234,7 +234,9 @@ def peer_config_entry() -> MockConfigEntry:
 ATC_ADDRESS = "AA:BB:CC:DD:EE:01"
 
 
-def atc_service_info(name: str = "") -> BluetoothServiceInfoBleak:
+def atc_service_info(
+    name: str = "", payload: bytes | None = None
+) -> BluetoothServiceInfoBleak:
     """A Bluetooth advertisement from a tag running ATC firmware."""
     return BluetoothServiceInfoBleak(
         name=name or ATC_ADDRESS,
@@ -242,9 +244,8 @@ def atc_service_info(name: str = "") -> BluetoothServiceInfoBleak:
         rssi=-60,
         manufacturer_data={
             # Version 2: hw_type 0x11, fw 0x1234, 2828 mV, -8 C.
-            MANUFACTURER_ID: bytes(
-                [2, 0x11, 0x00, 0x34, 0x12, 0, 0, 0x0C, 0x0B, 0xF8, 0]
-            )
+            MANUFACTURER_ID: payload
+            or bytes([2, 0x11, 0x00, 0x34, 0x12, 0, 0, 0x0C, 0x0B, 0xF8, 0])
         },
         service_data={},
         service_uuids=[],

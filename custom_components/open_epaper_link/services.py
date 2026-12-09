@@ -45,7 +45,7 @@ from py_atc_ble_oepl import ATCError, FitMode
 from py_atc_ble_oepl import ColorScheme as ATCColorScheme
 
 from .atc_coordinator import ATCConfigEntry, ATCRuntimeData
-from .const import DOMAIN, OPT_CUSTOM_FONT_DIRS
+from .const import DOMAIN, OPT_CUSTOM_FONT_DIRS, OPT_REDRAW_AFTER_RESTART
 from .coordinator import APCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -510,7 +510,32 @@ def _atc_accent_color(color_scheme: int) -> str:
 async def _async_send_to_atc(
     hass: HomeAssistant, entry: ATCConfigEntry, dither_mode: DitherMode, image: Image
 ) -> None:
-    """Hand an image to a Bluetooth tag, without waiting for it to arrive.
+    """Hand an image to a Bluetooth tag, without waiting for it to arrive."""
+    _async_start_atc_upload(hass, entry, dither_mode, image)
+
+
+@callback
+def async_redraw_atc(hass: HomeAssistant, entry: ATCConfigEntry) -> None:
+    """Send a tag the image it last accepted again, if the user asked for that.
+
+    Called when the tag advertises that it lost the image, typically after a
+    restart. Only what was drawn since Home Assistant started can be resent.
+    """
+    runtime = entry.runtime_data
+    if not entry.options.get(OPT_REDRAW_AFTER_RESTART, False):
+        return
+    if runtime.last_drawn is None:
+        return
+    image, dither_mode = runtime.last_drawn
+    _LOGGER.info("%s lost its image; drawing it again", runtime.coordinator.address)
+    _async_start_atc_upload(hass, entry, dither_mode, image)
+
+
+@callback
+def _async_start_atc_upload(
+    hass: HomeAssistant, entry: ATCConfigEntry, dither_mode: DitherMode, image: Image
+) -> None:
+    """Start sending an image in the background.
 
     Sending takes tens of seconds, which no automation should block on. A
     newer draw replaces an older still in flight rather than queueing behind
@@ -535,11 +560,15 @@ async def _async_upload_to_atc(
     runtime = entry.runtime_data
     try:
         async with runtime.device:
-            await runtime.device.upload_image(
+            accepted = await runtime.device.upload_image(
                 image, dither_mode=dither_mode, fit=FitMode.CONTAIN
             )
     except ATCError as err:
         _LOGGER.error("Could not draw on %s: %s", runtime.coordinator.address, err)
+        return
+    if accepted:
+        runtime.last_drawn = (image, dither_mode)
+        runtime.coordinator.drawn_crc = runtime.device.image_crc
 
 
 def _to_png(image: Image) -> bytes:
