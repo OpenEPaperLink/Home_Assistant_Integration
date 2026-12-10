@@ -56,7 +56,8 @@ ATC_MAC = "AA:BB:CC:DD:EE:01"
         (f"{ENTRY_ID}_channel", f"{ENTRY_ID}_channel"),
         # BLE entities carried an oepl_ble_ prefix.
         (f"oepl_ble_{ATC_MAC}_light", f"{ENTRY_ID}_light"),
-        (f"oepl_ble_{ATC_MAC}_display_content", f"{ENTRY_ID}_display_content"),
+        # The image was renamed for ATC tags too.
+        (f"oepl_ble_{ATC_MAC}_display_content", f"{ENTRY_ID}_content"),
         (f"oepl_ble_{ATC_MAC}_battery", f"{ENTRY_ID}_battery"),
     ],
 )
@@ -214,6 +215,59 @@ async def test_removed_sensors_are_deleted(hass: HomeAssistant) -> None:
     for entity in stale:
         assert registry.async_get(entity.entity_id) is None
     assert registry.async_get(kept.entity_id) is not None
+
+
+async def test_atc_light_is_deleted(hass: HomeAssistant) -> None:
+    """The light platform is gone in 4.0; the ATC LED entity must not linger."""
+    entry = MockConfigEntry(domain=DOMAIN, entry_id=ENTRY_ID, version=4)
+    entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+
+    light = registry.async_get_or_create(
+        "light", DOMAIN, f"oepl_ble_{ATC_MAC}_light", config_entry=entry
+    )
+    sensor = registry.async_get_or_create(
+        "sensor", DOMAIN, f"oepl_ble_{ATC_MAC}_temperature", config_entry=entry
+    )
+
+    async_migrate_registries(hass, entry)
+
+    assert registry.async_get(light.entity_id) is None
+    assert registry.async_get(sensor.entity_id) is not None
+
+
+# What a pre-4.0 ATC entry registered (oepl_ble_<MAC>_<key>), from a real
+# 3.0.0 registry.
+PRODUCTION_ATC_KEYS = frozenset(
+    {
+        "battery_percentage",
+        "battery_voltage",
+        "display_content",
+        "last_seen",
+        "light",
+        "rssi",
+        "temperature",
+    }
+)
+
+
+def test_every_production_atc_key_migrates_onto_a_4_0_key() -> None:
+    """Every kept ATC key lands on a key 4.0 creates; light is dropped."""
+    created = {
+        "battery_percentage",
+        "battery_voltage",
+        "content",
+        "last_seen",
+        "rssi",
+        "temperature",
+    }
+    migrated = {
+        migrate_unique_id(f"oepl_ble_{ATC_MAC}_{key}", ENTRY_ID).removeprefix(
+            f"{ENTRY_ID}_"
+        )
+        for key in PRODUCTION_ATC_KEYS - {"light"}
+    }
+    assert migrated == created
 
 
 async def test_entity_ids_are_left_alone(hass: HomeAssistant) -> None:

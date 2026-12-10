@@ -10,6 +10,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.open_epaper_link import async_remove_config_entry_device
 from custom_components.open_epaper_link.const import DOMAIN
 
 from .conftest import AP_HOST, PEER_HOST, TAG_MAC, make_ap_config, make_tag
@@ -478,3 +479,101 @@ async def test_hidden_tags_follow_their_content_mode(
     coordinator._handle_tag_update(make_tag(TAG_MAC, contentMode=11))  # calendar
     await hass.async_block_till_done()
     assert TAG_MAC not in coordinator.data
+
+
+def _tag_device(hass: HomeAssistant, entry: MockConfigEntry, mac: str):
+    return dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, f"{entry.entry_id}_{mac}"), entry.entry_id
+    )
+
+
+async def _register_tag_device(
+    hass: HomeAssistant, entry: MockConfigEntry, mac: str
+) -> str:
+    """Register a tag device and one entity, as an earlier run left them."""
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"{entry.entry_id}_{mac}")},
+    )
+    entity = er.async_get(hass).async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{entry.entry_id}_{mac}_temperature",
+        config_entry=entry,
+        device_id=device.id,
+    )
+    return entity.entity_id
+
+
+async def test_hidden_tag_devices_are_removed_at_setup(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """A tag hidden by its content mode leaves no unavailable device behind."""
+    ap_config_entry.add_to_hass(hass)
+    weather_entity = await _register_tag_device(hass, ap_config_entry, WEATHER_TAG)
+    shown_entity = await _register_tag_device(hass, ap_config_entry, TAG_MAC)
+
+    await _setup_with_options(
+        hass, ap_config_entry, mock_client, hide_oepl_content_tags=True
+    )
+
+    assert _tag_device(hass, ap_config_entry, WEATHER_TAG) is None
+    assert er.async_get(hass).async_get(weather_entity) is None
+    assert _tag_device(hass, ap_config_entry, TAG_MAC) is not None
+    assert er.async_get(hass).async_get(shown_entity) is not None
+
+
+async def test_blacklisted_tag_devices_are_removed_at_setup(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """Blacklisting a tag removes its device, as it did before 4.0."""
+    ap_config_entry.add_to_hass(hass)
+    await _register_tag_device(hass, ap_config_entry, STATIC_TAG)
+
+    await _setup_with_options(
+        hass, ap_config_entry, mock_client, blacklisted_tags=[STATIC_TAG]
+    )
+
+    assert _tag_device(hass, ap_config_entry, STATIC_TAG) is None
+
+
+async def test_hidden_tag_shows_again_after_its_device_was_removed(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """Switched back to Home Assistant content, the tag gets a device again."""
+    ap_config_entry.add_to_hass(hass)
+    await _register_tag_device(hass, ap_config_entry, WEATHER_TAG)
+    await _setup_with_options(
+        hass, ap_config_entry, mock_client, hide_oepl_content_tags=True
+    )
+
+    ap_config_entry.runtime_data._handle_tag_update(
+        make_tag(WEATHER_TAG, contentMode=25)
+    )
+    await hass.async_block_till_done()
+
+    assert _tag_device(hass, ap_config_entry, WEATHER_TAG) is not None
+
+
+async def test_only_tags_not_shown_can_be_deleted(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """A device the user deletes stays deleted only if nothing recreates it."""
+    ap_config_entry.add_to_hass(hass)
+    await _setup_with_options(hass, ap_config_entry, mock_client)
+    # A tag the Access Point stopped reporting, left by an earlier run.
+    await _register_tag_device(hass, ap_config_entry, "00000335042F3E99")
+
+    registry = dr.async_get(hass)
+    ap_device = registry.async_get_device_by_identifier(
+        (DOMAIN, f"{ap_config_entry.entry_id}_ap"), ap_config_entry.entry_id
+    )
+    shown = _tag_device(hass, ap_config_entry, TAG_MAC)
+    gone = _tag_device(hass, ap_config_entry, "00000335042F3E99")
+
+    assert (
+        await async_remove_config_entry_device(hass, ap_config_entry, ap_device)
+        is False
+    )
+    assert await async_remove_config_entry_device(hass, ap_config_entry, shown) is False
+    assert await async_remove_config_entry_device(hass, ap_config_entry, gone) is True

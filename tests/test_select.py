@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.open_epaper_link.const import DOMAIN
 from custom_components.open_epaper_link.select import (
     _KEYS,
     AP_SELECTS,
     LIBRARY_VALUES,
 )
+
+from .conftest import make_ap_config
 
 
 @pytest.mark.parametrize("setting", sorted(_KEYS))
@@ -84,3 +90,42 @@ def test_battery_curve_is_full_at_the_measurement_ceiling() -> None:
     assert _battery_percentage(make_tag("AA", batteryMv=2600)) == 100.0
     # Hardware that measures higher is clamped rather than exceeding 100%.
     assert _battery_percentage(make_tag("AA", batteryMv=3106)) == 100.0
+
+
+async def test_unsupported_select_left_by_an_older_version_is_removed(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client
+) -> None:
+    """Pre-4.0 created the sub-GHz select on every Access Point.
+
+    4.0 only creates it with a sub-GHz radio, and the registry keeps the old
+    row whether or not anything provides it, so it would linger unavailable.
+    """
+    ap_config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    stale = registry.async_get_or_create(
+        "select",
+        DOMAIN,
+        f"{ap_config_entry.entry_id}_subghzchannel",
+        config_entry=ap_config_entry,
+    )
+
+    await hass.config_entries.async_setup(ap_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get(stale.entity_id) is None
+
+
+async def test_supported_select_is_kept(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client
+) -> None:
+    """With a sub-GHz radio the select stays."""
+    mock_client.get_ap_config.return_value = make_ap_config(hasSubGhz=1)
+    ap_config_entry.add_to_hass(hass)
+
+    await hass.config_entries.async_setup(ap_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    registry = er.async_get(hass)
+    assert registry.async_get_entity_id(
+        "select", DOMAIN, f"{ap_config_entry.entry_id}_subghzchannel"
+    )
