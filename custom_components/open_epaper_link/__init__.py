@@ -10,12 +10,13 @@ from homeassistant.components.bluetooth import async_ble_device_from_address
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 from py_atc_ble_oepl import ATCDevice, ATCError
 
 from .atc_coordinator import ATCConfigEntry, ATCCoordinator, ATCRuntimeData
-from .const import CONF_HOST, CONF_MAC_ADDRESS, SIGNAL_ENTRIES_CHANGED
+from .const import CONF_HOST, CONF_MAC_ADDRESS, DOMAIN, SIGNAL_ENTRIES_CHANGED
 from .coordinator import APConfigEntry, APCoordinator
 from .migration import (
     async_migrate_entry_data,
@@ -91,6 +92,29 @@ async def async_setup_entry(
     # Sibling entries re-run the mesh ownership rule when this one appears, so
     # a tag stops being shown twice as soon as its own AP is added.
     async_dispatcher_send(hass, SIGNAL_ENTRIES_CHANGED)
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant,  # noqa: ARG001  (signature fixed by Home Assistant)
+    entry: OpenEPaperLinkConfigEntry,
+    device: dr.DeviceEntry,
+) -> bool:
+    """Let the user delete a tag device that nothing shows any more.
+
+    The Access Point, an ATC tag's own device and tags currently shown are
+    kept: they would only be created again.
+    """
+    if not _is_ap_entry(entry):
+        return False
+    prefix = f"{entry.entry_id}_"
+    macs = {
+        identifier.removeprefix(prefix)
+        for domain, identifier in device.identifiers
+        if domain == DOMAIN and identifier.startswith(prefix)
+    }
+    coordinator = getattr(entry, "runtime_data", None)
+    shown = set(coordinator.data) if coordinator is not None else set()
+    return bool(macs) and "ap" not in macs and not macs & shown
 
 
 async def _async_setup_atc_entry(hass: HomeAssistant, entry: ATCConfigEntry) -> None:

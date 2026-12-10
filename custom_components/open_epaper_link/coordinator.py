@@ -204,6 +204,7 @@ class APCoordinator(DataUpdateCoordinator[dict[str, Tag]]):
         # is not registered yet.
         self._async_register_ap_device()
 
+        self._async_remove_hidden_tag_devices(tags)
         visible = self._visible_tags(tags)
         # Entities read tag geometry and hardware names synchronously when
         # building device info, so the definitions have to be in hand first.
@@ -274,6 +275,31 @@ class APCoordinator(DataUpdateCoordinator[dict[str, Tag]]):
             and self.owns_tag(tag)
             and not self._hidden_by_content(tag)
         )
+
+    @callback
+    def _async_remove_hidden_tag_devices(self, tags: list[Tag]) -> None:
+        """Remove the devices of tags the user chose not to see.
+
+        Runs before any platform is set up, so nothing still holds their
+        entities, and changing the options reloads the entry, so blacklisting
+        a tag or hiding Access Point content takes effect at once. A tag that
+        changes content mode at runtime is left unavailable until the next
+        setup instead. Tags another entry owns are not touched: who owns a
+        mesh tag changes as entries load. A device an ATC entry links to this
+        one is that entry's own and stays.
+        """
+        registry = dr.async_get(self.hass)
+        entry_id = self.config_entry.entry_id
+        for tag in tags:
+            if tag.mac not in self.blacklisted_tags and not self._hidden_by_content(
+                tag
+            ):
+                continue
+            device = registry.async_get_device_by_identifier(
+                (DOMAIN, f"{entry_id}_{tag.mac}"), entry_id
+            )
+            if device is not None:
+                registry.async_remove_device(device.id)
 
     def _visible_tags(self, tags: list[Tag]) -> dict[str, Tag]:
         """Filter *tags* down to the ones this entry exposes."""
