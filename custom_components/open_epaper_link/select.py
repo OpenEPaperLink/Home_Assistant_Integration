@@ -11,11 +11,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from homeassistant.components.select import SelectEntity, SelectEntityDescription
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from oepl import APConfig
 
+from .const import DOMAIN
 from .coordinator import APConfigEntry, APCoordinator
 from .entity import OpenEPaperLinkAPEntity
 
@@ -165,7 +167,7 @@ AP_SELECTS: tuple[APSelectDescription, ...] = (
 
 
 async def async_setup_entry(
-    hass: HomeAssistant,  # noqa: ARG001  (signature fixed by Home Assistant)
+    hass: HomeAssistant,
     entry: APConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
@@ -173,12 +175,26 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     config = coordinator.ap_config
 
-    async_add_entities(
-        APSelect(coordinator, description)
+    supported = [
+        description
         for description in AP_SELECTS
         if description.requires is None
         or (config is not None and getattr(config, description.requires, False))
-    )
+    ]
+    if config is not None:
+        # Pre-4.0 created every select regardless of hardware, and the
+        # registry keeps a row whether or not anything still provides it.
+        registry = er.async_get(hass)
+        for description in AP_SELECTS:
+            if description in supported:
+                continue
+            unique_id = f"{entry.entry_id}_{description.key}"
+            if entity_id := registry.async_get_entity_id(
+                Platform.SELECT, DOMAIN, unique_id
+            ):
+                registry.async_remove(entity_id)
+
+    async_add_entities(APSelect(coordinator, description) for description in supported)
 
 
 class APSelect(OpenEPaperLinkAPEntity, SelectEntity):
