@@ -37,5 +37,5 @@
     "py-atc-ble-oepl==1.1.0",
     "py-oepl[dither]==1.0.2"
   ],
-  "version": "3.0.0"
+  "version": "4.0.0"
 }
