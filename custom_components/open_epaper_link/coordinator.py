@@ -81,14 +81,21 @@ _HA_CONTENT_MODES: frozenset[int] = frozenset(
 # (see is_ap_display); a mesh peer's by the hardware types these displays use.
 _AP_DISPLAY_HW_TYPES = range(0xE0, 0xF0)
 
-# Wake-up reasons surfaced as event entity events. The firmware defines exactly
-# two button reasons, so this is the complete set; the pre-4.0 integration
-# advertised BUTTON1-10, which had no basis in the protocol.
+# Button wake-up reasons count up from BUTTON1. py-oepl names the first two, but
+# the Access Point also passes on BUTTON3 (0x06) from tags running ATC firmware,
+# and one with a touch screen reports each touch zone as the next button of its
+# display: up to ten zones, so BUTTON1 (0x04) to BUTTON10 (0x0D).
+TAG_BUTTON_COUNT = 3
+DISPLAY_BUTTON_COUNT = 10
+
+# Wake-up reasons surfaced as event entity events.
 _INTERACTION_WAKEUP_REASONS: dict[int, str] = {
     WakeupReason.GPIO: "gpio",
     WakeupReason.NFC: "nfc",
-    WakeupReason.BUTTON1: "button1",
-    WakeupReason.BUTTON2: "button2",
+    **{
+        WakeupReason.BUTTON1 + index: f"button{index + 1}"
+        for index in range(DISPLAY_BUTTON_COUNT)
+    },
 }
 
 
