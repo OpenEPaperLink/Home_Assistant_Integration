@@ -29,6 +29,7 @@ import re
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -64,6 +65,11 @@ _RENAMED_TAG_KEYS = {
 }
 
 
+# Platforms 4.0 no longer has. The ATC tag's LED light was the only entity on
+# one; open_epaper_link.setled replaces it.
+_REMOVED_PLATFORMS = frozenset({Platform.LIGHT})
+
+
 def migrate_unique_id(old: str, entry_id: str) -> str:
     """Map a pre-4.0 unique_id onto the new entry-scoped scheme.
 
@@ -80,7 +86,9 @@ def migrate_unique_id(old: str, entry_id: str) -> str:
         # the device, so drop it and keep the key.
         remainder = old[len(_LEGACY_ATC_PREFIX) :]
         _, _, key = remainder.partition("_")
-        return f"{entry_id}_{key}" if key else f"{entry_id}_{remainder}"
+        if not key:
+            return f"{entry_id}_{remainder}"
+        return f"{entry_id}_{_RENAMED_TAG_KEYS.get(key, key)}"
 
     # Everything else is a tag entity keyed as <MAC>_<key>.
     mac, _, key = old.partition("_")
@@ -159,12 +167,12 @@ def async_migrate_registries(hass: HomeAssistant, entry: ConfigEntry[Any]) -> No
 
 
 def _async_migrate_entities(hass: HomeAssistant, entry: ConfigEntry[Any]) -> None:
-    """Drop removed sensors, then re-key whatever remains."""
+    """Drop removed entities, then re-key whatever remains."""
     registry = er.async_get(hass)
 
     for record in list(er.async_entries_for_config_entry(registry, entry.entry_id)):
-        if _removed_sensor_key(record.unique_id):
-            _LOGGER.debug("Removing dropped sensor %s", record.entity_id)
+        if record.domain in _REMOVED_PLATFORMS or _removed_sensor_key(record.unique_id):
+            _LOGGER.debug("Removing dropped entity %s", record.entity_id)
             registry.async_remove(record.entity_id)
             continue
 
