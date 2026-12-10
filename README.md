@@ -74,7 +74,7 @@ An Access Point's options have:
 
 ### Events
 
-Tags with buttons, NFC or GPIO get event entities (**Button**, **NFC**, **GPIO**) that fire when the tag wakes up for that reason. Use them as triggers in automations.
+Tags with buttons, NFC or GPIO get event entities (**Button**, **NFC**, **GPIO**) that fire when the tag wakes up for that reason. Use them as triggers in automations. An Access Point with a touch screen reports its touch zones as button 1 to 10 of its **Display** device.
 
 ### Firmware updates
 

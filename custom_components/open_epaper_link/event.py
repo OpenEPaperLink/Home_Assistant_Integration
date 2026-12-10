@@ -8,6 +8,9 @@ sufficient alone:
 - Buttons come from the tag type's ``options``. The runtime capability bit
   ``WAKE_BUTTON`` exists but is never set: a tag detects its capabilities
   electrically at boot and a button is not detectable that way.
+- The Access Point's own display may have a touch screen, whose zones it reports
+  as buttons. Neither source says so: boards with and without touch share a tag
+  type.
 - NFC comes from the capability bits, because ``options`` has no NFC token at
   all across any published tag type.
 
@@ -31,7 +34,12 @@ from oepl import TagCapability
 from . import atc_event
 from .atc_coordinator import ATCConfigEntry, ATCRuntimeData
 from .const import SIGNAL_TAG_INTERACTION
-from .coordinator import APConfigEntry, APCoordinator
+from .coordinator import (
+    DISPLAY_BUTTON_COUNT,
+    TAG_BUTTON_COUNT,
+    APConfigEntry,
+    APCoordinator,
+)
 from .entity import OpenEPaperLinkTagEntity, async_remove_ap_display_entities
 
 PARALLEL_UPDATES = 0
@@ -45,12 +53,17 @@ class TagEventDescription(EventEntityDescription):
     speculative: bool = False
 
 
+def _button_events(count: int) -> list[str]:
+    """The event types of *count* buttons."""
+    return [f"button{number}" for number in range(1, count + 1)]
+
+
 EVENT_TYPES: tuple[TagEventDescription, ...] = (
     TagEventDescription(
         key="button",
-        # The firmware defines exactly two button wake reasons, and nothing
-        # says how many a given unit actually has.
-        event_types=["button1", "button2"],
+        # Nothing says how many buttons a given unit actually has, so this is
+        # the most any tag reports. The Access Point's display has more.
+        event_types=_button_events(TAG_BUTTON_COUNT),
         speculative=True,
     ),
     TagEventDescription(key="nfc", event_types=["nfc"]),
@@ -65,6 +78,8 @@ def _supported(coordinator: APCoordinator, mac: str, key: str) -> bool:
         # Point's built-in display never wakes up, so it is never one.
         return not coordinator.is_ap_display(mac)
     if key == "button":
+        if coordinator.is_ap_display(mac):
+            return True
         tag_type = coordinator.tag_type(mac)
         return bool(tag_type and tag_type.has_button)
     tag = coordinator.data.get(mac)
@@ -119,6 +134,8 @@ class TagEvent(OpenEPaperLinkTagEntity, EventEntity):
         self.entity_description = description
         if description.speculative:
             self._attr_entity_registry_enabled_default = False
+        if description.key == "button" and coordinator.is_ap_display(mac):
+            self._attr_event_types = _button_events(DISPLAY_BUTTON_COUNT)
 
     async def async_added_to_hass(self) -> None:
         """Subscribe to interactions for this tag."""
@@ -140,7 +157,7 @@ class TagEvent(OpenEPaperLinkTagEntity, EventEntity):
     @callback
     def _handle_interaction(self, event_type: str) -> None:
         """Record an interaction of our kind."""
-        if event_type not in (self.entity_description.event_types or ()):
+        if event_type not in self.event_types:
             return
         self._trigger_event(event_type)
         self.async_write_ha_state()

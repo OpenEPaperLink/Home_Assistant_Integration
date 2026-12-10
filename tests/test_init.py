@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
@@ -13,7 +14,15 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.open_epaper_link import async_remove_config_entry_device
 from custom_components.open_epaper_link.const import DOMAIN
 
-from .conftest import AP_HOST, PEER_HOST, TAG_MAC, make_ap_config, make_tag
+from .conftest import (
+    AP_DISPLAY_MAC,
+    AP_HOST,
+    PEER_HOST,
+    TAG_MAC,
+    make_ap_config,
+    make_tag,
+    make_tag_type,
+)
 
 EXTERNAL_TAG = "00000335042F3E11"
 
@@ -288,6 +297,85 @@ async def test_button_event_enables_itself_on_a_real_press(
     await hass.async_block_till_done()
 
     assert registry.async_get(entity_id).disabled_by is None
+
+
+async def _press(
+    hass: HomeAssistant, entry: MockConfigEntry, mac: str, **tag: object
+) -> State | None:
+    """Press a button twice and return the state of its event entity.
+
+    The first press enables the entity, which takes a reload to show up.
+    """
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "event", DOMAIN, f"{entry.entry_id}_{mac}_button"
+    )
+    assert entity_id is not None
+
+    entry.runtime_data._handle_tag_update(make_tag(mac, **tag))
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    entry.runtime_data._handle_tag_update(make_tag(mac, **tag))
+    await hass.async_block_till_done()
+    return hass.states.get(entity_id)
+
+
+async def test_third_button_of_a_tag_fires(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """The Access Point passes on BUTTON3 from tags running ATC firmware."""
+    ap_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(ap_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = await _press(hass, ap_config_entry, TAG_MAC, wakeupReason=6)
+
+    assert state is not None
+    assert state.attributes["event_type"] == "button3"
+    assert state.attributes["event_types"] == ["button1", "button2", "button3"]
+
+
+@pytest.mark.parametrize("zone", range(1, 11))
+async def test_touch_zones_of_the_display_fire_as_buttons(
+    hass: HomeAssistant,
+    ap_config_entry: MockConfigEntry,
+    mock_client: AsyncMock,
+    zone: int,
+) -> None:
+    """A touch screen reports BUTTON1 plus the zone, for up to ten zones.
+
+    Its tag type does not list a button, and the entity exists regardless.
+    """
+    mock_client.get_tag_type.return_value = make_tag_type(480, 480, options=[])
+    mock_client.set_tags(make_tag(AP_DISPLAY_MAC, hw_type=0xE2))
+    ap_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(ap_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    state = await _press(
+        hass, ap_config_entry, AP_DISPLAY_MAC, hw_type=0xE2, wakeupReason=3 + zone
+    )
+
+    assert state is not None
+    assert state.attributes["event_type"] == f"button{zone}"
+    assert len(state.attributes["event_types"]) == 10
+
+
+async def test_no_button_event_for_a_tag_type_without_buttons(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """Only the display is exempt from what the tag type says."""
+    mock_client.get_tag_type.return_value = make_tag_type(options=[])
+    ap_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(ap_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert (
+        er.async_get(hass).async_get_entity_id(
+            "event", DOMAIN, f"{ap_config_entry.entry_id}_{TAG_MAC}_button"
+        )
+        is None
+    )
 
 
 async def test_user_disabled_event_is_not_re_enabled(
