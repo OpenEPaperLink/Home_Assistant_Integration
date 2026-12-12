@@ -53,13 +53,13 @@ What was drawn appears on the tag's **Content** image entity.
 | `background`   | Colour to fill the display with before drawing                 | `white`    | `white`, `black`, `accent`, `red`, `yellow`                                                                                    |
 | `rotate`       | Degrees to rotate the finished image                           | `0`        | `0`, `90`, `180`, `270`                                                                                                        |
 | `dither`       | How the image is reduced to the colours the tag can show       | `ordered`  | `none`, `burkes`, `ordered`, `floyd_steinberg`, `atkinson`, `stucki`, `sierra`, `sierra_lite`, `jarvis_judice_ninke`, `dizzy` |
-| `refresh_type` | How the tag redraws                                            | `adaptive` | `adaptive`, `full`, `fast`, `fast_no_red`                                                                                      |
+| `refresh_type` | How the tag redraws                                            | —          | `adaptive`, `full`, `fast`, `fast_no_red`                                                                                      |
 | `ttl`          | Seconds the tag sleeps before checking in again, after this update | `60`   | `0`–`86400`                                                                                                                    |
 | `dry-run`      | Render and show the image in Home Assistant without sending it | `false`    | `true`, `false`                                                                                                                |
 
 - **`rotate`** is applied before sending, so a payload can be laid out sideways for a tag mounted that way. The rotation configured on the tag still applies on top of it.
 - **`dither`**: `ordered` suits flat graphics, the error-diffusion algorithms (`floyd_steinberg`, `atkinson` and the others) suit photos.
-- **`refresh_type`**: `adaptive` uses quick refreshes and one full refresh a night to clear ghosting, which is much easier on the battery than `full`, a full refresh every time.
+- **`refresh_type`**: left out, the tag keeps the refresh type set for it on the Access Point. `adaptive` uses quick refreshes and one full refresh a night to clear ghosting, which is much easier on the battery than `full`, a full refresh every time.
 - **`ttl`** applies once. A long value means the tag cannot be updated again until it has passed.
 - `refresh_type` and `ttl` apply to tags connected to an Access Point. ATC tags ignore them.
 

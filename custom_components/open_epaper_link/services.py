@@ -154,7 +154,9 @@ SCHEMA_DRAWCUSTOM = vol.Schema(
         ),
         vol.Optional("dither", default="ordered"): _dither,
         vol.Optional("ttl", default=60): vol.All(vol.Coerce(int), vol.Range(min=0)),
-        vol.Optional("refresh_type", default="adaptive"): _refresh_type,
+        # No default: left out, the tag keeps the refresh type set for it on
+        # the Access Point, which a default would overwrite on every draw.
+        vol.Optional("refresh_type"): _refresh_type,
         # Hyphenated, as the pre-4.0 action defined it.
         vol.Optional("dry-run"): cv.boolean,
         vol.Optional("dry_run"): cv.boolean,
@@ -454,7 +456,7 @@ async def _async_tag_canvas(
             coordinator.async_upload_image,
             mac,
             ttl=call.data["ttl"],
-            lut=call.data["refresh_type"],
+            lut=call.data.get("refresh_type"),
         ),
         finish=partial(_dither_for_tag, tag_type, call.data["dither"]),
     )
