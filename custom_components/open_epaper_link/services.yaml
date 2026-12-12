@@ -36,7 +36,6 @@ drawcustom:
             - jarvis_judice_ninke
             - dizzy
     refresh_type:
-      default: adaptive
       selector:
         select:
           translation_key: refresh_type
