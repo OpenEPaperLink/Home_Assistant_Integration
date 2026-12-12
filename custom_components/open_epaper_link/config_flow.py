@@ -406,8 +406,15 @@ class OpenEPaperLinkOptionsFlow(OptionsFlow):
             return self.async_create_entry(data=user_input)
 
         options = self.config_entry.options
+        ignored = list(options.get(OPT_BLACKLISTED_TAGS, []))
         coordinator = getattr(self.config_entry, "runtime_data", None)
-        known_tags = sorted(coordinator.data) if coordinator is not None else []
+        # Every tag the Access Point reports, not only the ones shown: an
+        # ignored tag must stay a valid choice or the form cannot be saved
+        # again, and a tag hidden by its content mode can be ignored too.
+        # Ignored tags the Access Point no longer reports stay so they can be
+        # removed from the list.
+        reported = set(coordinator.client.tags) if coordinator is not None else set()
+        known_tags = sorted(reported | set(ignored))
 
         return self.async_show_form(
             step_id="init",
@@ -415,7 +422,7 @@ class OpenEPaperLinkOptionsFlow(OptionsFlow):
                 {
                     vol.Optional(
                         OPT_BLACKLISTED_TAGS,
-                        default=list(options.get(OPT_BLACKLISTED_TAGS, [])),
+                        default=ignored,
                     ): cv.multi_select(known_tags),
                     vol.Optional(
                         OPT_HIDE_OEPL_CONTENT_TAGS,
