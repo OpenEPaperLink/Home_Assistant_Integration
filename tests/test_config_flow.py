@@ -26,7 +26,7 @@ from custom_components.open_epaper_link.const import (
     DOMAIN,
 )
 
-from .conftest import AP_HOST, AP_MAC
+from .conftest import AP_HOST, AP_MAC, TAG_MAC, make_tag
 
 ATC_ADDRESS = "AA:BB:CC:DD:EE:01"
 
@@ -423,3 +423,83 @@ async def test_dhcp_leaves_a_different_ap_alone(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.unique_id == "192.0.2.99"
     assert len(hass.config_entries.async_entries(DOMAIN)) == 2
+
+
+# ---------------------------------------------------------------------------
+# Options
+# ---------------------------------------------------------------------------
+
+IGNORED_TAG = "00000335042F3E12"
+
+
+async def _open_options(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    mock_client: AsyncMock,
+    tags: list,
+    **options: object,
+) -> dict:
+    entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(entry, options=options)
+    mock_client.set_tags(*tags)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return await hass.config_entries.options.async_init(entry.entry_id)
+
+
+def _tag_choices(result: dict) -> list[str]:
+    field = next(
+        item for item in result["data_schema"].schema if item == "blacklisted_tags"
+    )
+    return list(result["data_schema"].schema[field].options)
+
+
+async def test_options_can_be_saved_again_with_a_tag_ignored(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """An ignored tag stays a valid choice, so the form saves unchanged (#334)."""
+    result = await _open_options(
+        hass,
+        ap_config_entry,
+        mock_client,
+        [make_tag(TAG_MAC), make_tag(IGNORED_TAG)],
+        blacklisted_tags=[IGNORED_TAG],
+    )
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"blacklisted_tags": [IGNORED_TAG], "hide_oepl_content_tags": False},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"]["blacklisted_tags"] == [IGNORED_TAG]
+
+
+async def test_options_offer_every_tag_the_access_point_reports(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """Tags hidden by their content mode can be ignored too."""
+    result = await _open_options(
+        hass,
+        ap_config_entry,
+        mock_client,
+        [make_tag(TAG_MAC), make_tag(IGNORED_TAG, contentMode=4)],  # weather
+        hide_oepl_content_tags=True,
+    )
+
+    assert set(_tag_choices(result)) == {TAG_MAC, IGNORED_TAG}
+
+
+async def test_options_keep_an_ignored_tag_the_access_point_forgot(
+    hass: HomeAssistant, ap_config_entry: MockConfigEntry, mock_client: AsyncMock
+) -> None:
+    """A tag deleted on the Access Point can still be un-ignored."""
+    result = await _open_options(
+        hass,
+        ap_config_entry,
+        mock_client,
+        [make_tag(TAG_MAC)],
+        blacklisted_tags=[IGNORED_TAG],
+    )
+
+    assert set(_tag_choices(result)) == {TAG_MAC, IGNORED_TAG}
