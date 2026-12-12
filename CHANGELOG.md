@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.2](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.1...4.0.2) (2026-12-12)
+
+
+### Bug Fixes
+
+* bump py-atc-ble-oepl to 1.1.2 for RTL firmware setup fix ([63ea409](https://github.com/OpenEPaperLink/Home_Assistant_Integration/commit/63ea4095c6682d332266bf8d282d1c14ee40689c))
+* keep ignored tags selectable in the options ([e15aa0e](https://github.com/OpenEPaperLink/Home_Assistant_Integration/commit/e15aa0e23af443997acf63903b540a2baf441d97)), closes [#334](https://github.com/OpenEPaperLink/Home_Assistant_Integration/issues/334)
+
 ## [4.0.1](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.0...4.0.1) (2026-12-12)
 
 
