@@ -534,7 +534,7 @@
         },
         "refresh_type": {
           "name": "Refresh type",
-          "description": "How the tag redraws. Adaptive uses quick refreshes and does one full refresh a night to clear ghosting, which is much easier on the battery than refreshing fully every time."
+          "description": "How the tag redraws. Leave it unset to keep the refresh type set for the tag on the Access Point. Adaptive uses quick refreshes and does one full refresh a night to clear ghosting, which is much easier on the battery than refreshing fully every time."
         },
         "ttl": {
           "name": "Time to live",

@@ -50,13 +50,41 @@ def _drawcustom(**overrides: object) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def test_refresh_type_defaults_to_adaptive() -> None:
-    """The default no longer forces a full refresh on every update.
+def test_refresh_type_has_no_default() -> None:
+    """Left out, the refresh type set for the tag on the Access Point stays.
 
-    The pre-4.0 default was "0", labelled Full, which stored the value that
-    makes the tag do a full waveform every time and drains its battery.
+    A default here would overwrite that setting on every draw (#326).
     """
-    assert _drawcustom()["refresh_type"] is LUT.DEFAULT
+    assert "refresh_type" not in _drawcustom()
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [({}, None), ({"refresh_type": "full"}, LUT.NO_REPEAT)],
+)
+async def test_refresh_type_is_sent_only_when_given(
+    hass: HomeAssistant,
+    ap_config_entry,
+    mock_client,
+    data: dict,
+    expected: LUT | None,
+) -> None:
+    """Without refresh_type the upload leaves the tag's own setting alone."""
+    ap_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(ap_config_entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, f"{ap_config_entry.entry_id}_{TAG_MAC}"), ap_config_entry.entry_id
+    )
+
+    await hass.services.async_call(
+        DOMAIN,
+        "drawcustom",
+        {"device_id": [device.id], "payload": _text_payload(), **data},
+        blocking=True,
+    )
+
+    assert mock_client.upload_image.await_args.kwargs["lut"] is expected
 
 
 @pytest.mark.parametrize(
@@ -546,7 +574,8 @@ async def test_upload_is_dithered_for_the_colours_the_panel_shows(
     # Dithered here, so neither py-oepl nor the Access Point dithers again.
     assert call.kwargs["dither_mode"] is DitherMode.NONE
     assert call.kwargs["dither"] == 0
-    assert call.kwargs["lut"] is LUT.DEFAULT
+    # No refresh_type given, so the tag's own refresh type is left alone.
+    assert call.kwargs["lut"] is None
 
     preview = ap_config_entry.runtime_data.preview(TAG_MAC)
     shown = PILImage.open(BytesIO(preview)).convert("RGB")
