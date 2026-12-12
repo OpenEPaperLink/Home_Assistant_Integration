@@ -62,19 +62,28 @@ Each ATC tag gets its own entry. Tags with their stock firmware are not discover
 An Access Point's options have:
 
 - **Hidden tags**: tags to ignore. No entities are created for them.
+- **Hide tags with Access Point content**: only show tags whose content is Home Assistant, Static image or Not configured. Tags showing content the Access Point makes itself, such as weather or a calendar, are left out, and come and go as their content mode changes. The Access Point's own display is always shown.
 - **Button debounce**: ignore repeated button events within this many seconds. The Access Point repeats a wake-up reason on every check-in.
 - **NFC debounce**: the same for NFC scans.
+
+When a tag is hidden, its device is removed. A tag the Access Point no longer reports can be deleted from its device page.
+
+An ATC tag's options have:
+
+- **Redraw after restart**: when the tag reports that it lost its image, for example after a restart, send it again. Only images drawn since Home Assistant started can be resent.
 
 ## Devices and entities
 
 - **Access Point**: its status (state, Wi-Fi, memory, tag counts), its settings (channel, brightness, quiet hours, language and more) and a reboot button.
 - **Display**: Access Points with a built-in screen have it as a part of the Access Point device, with the image it shows.
-- **Tags**: each tag is a device connected through its Access Point, with its image, battery, signal, temperature, check-in times and buttons to refresh, reboot or scan for channels. The manufacturer, hardware type and firmware version are on the device page.
-- **ATC tags**: each is a device with its image, battery and temperature. An ATC tag that is also connected to an Access Point appears in both places, and Home Assistant links the two devices.
+- **Tags**: each tag is a device connected through its Access Point, with its image, battery, signal, temperature, check-in times, an alias that renames it on the Access Point, and buttons to refresh, reboot or scan for channels. The manufacturer, hardware type and firmware version are on the device page.
+- **ATC tags**: each is a device with its image, battery, temperature, events and firmware update. An ATC tag that is also connected to an Access Point appears in both places, and Home Assistant links the two devices.
 
 ### Events
 
-Tags with buttons, NFC or GPIO get event entities (**Button**, **NFC**, **GPIO**) that fire when the tag wakes up for that reason. Use them as triggers in automations.
+Tags with buttons, NFC or GPIO get event entities (**Button**, **NFC**, **GPIO**) that fire when the tag wakes up for that reason. Use them as triggers in automations. Whether a tag has its buttons or GPIO wired cannot be read from the tag, so **Button** and **GPIO** start disabled and enable themselves on their first event.
+
+ATC tags also have a **Restart** event, fired when the tag boots or its watchdog resets it. ATC tags only report events with recent firmware; with older firmware they get no event entities.
 
 ### Firmware updates
 
