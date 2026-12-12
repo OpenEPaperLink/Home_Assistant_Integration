@@ -1653,8 +1653,8 @@ dev = [
 dev = [
     { name = "mypy", specifier = "==1.18.2" },
     { name = "odl-renderer", specifier = "==0.5.15" },
-    { name = "py-atc-ble-oepl", specifier = "==1.1.0" },
-    { name = "py-oepl", extras = ["dither"], specifier = "==1.0.2" },
+    { name = "py-atc-ble-oepl", specifier = "==1.1.1" },
+    { name = "py-oepl", extras = ["dither"], specifier = "==1.0.3" },
     { name = "pytest-cov", specifier = "==7.1.0" },
     { name = "pytest-homeassistant", extras = ["bluetooth"], specifier = "==2026.11.0b6" },
     { name = "ruff", specifier = "==0.16.2" },
@@ -1896,7 +1896,7 @@ wheels = [
 
 [[package]]
 name = "py-atc-ble-oepl"
-version = "1.1.0"
+version = "1.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bleak" },
@@ -1905,22 +1905,22 @@ dependencies = [
     { name = "numpy" },
     { name = "pillow" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e4/62/e2ec2a224cfa60b24bdca93a0297376c7aaebfb7b9a8e55f806ec17f5bd5/py_atc_ble_oepl-1.1.0.tar.gz", hash = "sha256:4bcb0068525fbb49eff2933340c9d78e3c263a8a55546f86935ab95c19144f97", size = 119564, upload-time = "2026-12-09T12:08:41.648Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8b/05/032e7d4db2a851701f679d9d163a9c11897c90ad6692f73f649d26ea01f3/py_atc_ble_oepl-1.1.1.tar.gz", hash = "sha256:13f6a3914ebf0a6901e5ca8cbbc61da1b872a0c6f0b5569222b706aee60f39d9", size = 119676, upload-time = "2026-12-12T15:33:05.391Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8a/49/6ee9af50b14e56e4f3d35880c13c980496b3093745d574f1f61546a625ac/py_atc_ble_oepl-1.1.0-py3-none-any.whl", hash = "sha256:d66feda8b84d6f512d973feafffc6e12615c5bc653b8ab958d4e2d188a112577", size = 45859, upload-time = "2026-12-09T12:08:40.347Z" },
+    { url = "https://files.pythonhosted.org/packages/a6/3a/727e2683308cc3f71784464e70c463c0dcbc8e674cb85b52014eb9a1994e/py_atc_ble_oepl-1.1.1-py3-none-any.whl", hash = "sha256:e2c8c532fc382c463b6ebb199b4264efa587a289b2d630f7d10f0caffe073526", size = 45873, upload-time = "2026-12-12T15:33:04.091Z" },
 ]
 
 [[package]]
 name = "py-oepl"
-version = "1.0.2"
+version = "1.0.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "pillow" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/86/8d/e81b85ba6ef817991d88e2ee716d1c1c654d1444ef3716c45219ad4e3c5c/py_oepl-1.0.2.tar.gz", hash = "sha256:22c45da6c51ef91416f5e523734558b58dab7dc0405da7353cb16568f7fd0b80", size = 101297, upload-time = "2026-11-27T19:52:27.322Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6d/62/b931add053bd984066ab2bc86f07332da3ed140cd17894846d31a9f44801/py_oepl-1.0.3.tar.gz", hash = "sha256:f10b21581fe9edd238fdf4f88123e7019e7f341d91f06a28d7d2b7a1e186a065", size = 101519, upload-time = "2026-12-12T15:33:00.402Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/24/c7/75d84b8c9ce1e7f90827c716c1e0c6df6533ecc6e7811ed88341706690a8/py_oepl-1.0.2-py3-none-any.whl", hash = "sha256:223559017ec6cd318a95ade93f843bec6795ab37be824e9ff3a5e1622d0dbfd4", size = 87204, upload-time = "2026-11-27T19:52:26.045Z" },
+    { url = "https://files.pythonhosted.org/packages/3a/39/6f187fea93372a007da83b7ebbf9b3f1ed51e8643ee3ac62e42c8cd443cf/py_oepl-1.0.3-py3-none-any.whl", hash = "sha256:fa320377c83dad29bc24d04e2f21582fc4bbf95a2457dfd1e9d476dbb68e5959", size = 87274, upload-time = "2026-12-12T15:32:58.931Z" },
 ]
 
 [package.optional-dependencies]
