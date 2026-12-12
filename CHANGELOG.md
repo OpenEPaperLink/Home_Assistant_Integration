@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.1](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.0...4.0.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* keep the tag's refresh type when drawcustom does not set one ([3f049bd](https://github.com/OpenEPaperLink/Home_Assistant_Integration/commit/3f049bd90b9a7b1d89b87bed623ddaaa752cec63)), closes [#326](https://github.com/OpenEPaperLink/Home_Assistant_Integration/issues/326)
+
 ## [4.0.0](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/3.0.0...4.0.0) (2026-12-10)
 
 
