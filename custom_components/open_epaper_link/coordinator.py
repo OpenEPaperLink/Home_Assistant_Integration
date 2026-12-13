@@ -81,14 +81,14 @@ _HA_CONTENT_MODES: frozenset[int] = frozenset(
 # (see is_ap_display); a mesh peer's by the hardware types these displays use.
 _AP_DISPLAY_HW_TYPES = range(0xE0, 0xF0)
 
-# Wake-up reasons surfaced as event entity events. The firmware defines exactly
-# two button reasons, so this is the complete set; the pre-4.0 integration
-# advertised BUTTON1-10, which had no basis in the protocol.
+# Wake-up reasons surfaced as event entity events. The Access Point defines
+# three button reasons; the third comes from tags running ATC firmware.
 _INTERACTION_WAKEUP_REASONS: dict[int, str] = {
     WakeupReason.GPIO: "gpio",
     WakeupReason.NFC: "nfc",
     WakeupReason.BUTTON1: "button1",
     WakeupReason.BUTTON2: "button2",
+    WakeupReason.BUTTON3: "button3",
 }
 
 

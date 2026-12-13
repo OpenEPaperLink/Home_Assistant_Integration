@@ -20,6 +20,8 @@ from custom_components.open_epaper_link.const import (
 
 AP_HOST = "192.0.2.10"
 AP_MAC = "aa:bb:cc:dd:ee:ff"
+# The tag MAC that Access Point gives its own display.
+AP_DISPLAY_MAC = "0000FFEEDDCCBBAA"
 TAG_MAC = "00000335042F3E10"
 PEER_HOST = "192.0.2.20"
 PEER_MAC = "aa:bb:cc:dd:ee:aa"

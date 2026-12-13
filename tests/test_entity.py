@@ -11,10 +11,13 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.open_epaper_link.const import DOMAIN
 
-from .conftest import ATC_ADDRESS, TAG_MAC, make_tag, make_tag_type
-
-# The tag MAC the test Access Point (aa:bb:cc:dd:ee:ff) gives its own display.
-AP_DISPLAY_MAC = "0000FFEEDDCCBBAA"
+from .conftest import (
+    AP_DISPLAY_MAC,
+    ATC_ADDRESS,
+    TAG_MAC,
+    make_tag,
+    make_tag_type,
+)
 
 
 def _ap_display() -> object:
