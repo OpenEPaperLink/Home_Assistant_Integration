@@ -10,7 +10,7 @@ Control and monitor electronic shelf labels (ESLs) running [OpenEPaperLink](http
 - Home Assistant 2026.11 or newer.
 - At least one of:
   - **An OpenEPaperLink Access Point** (ESP32-based) with tags connected to it.
-  - **ATC tags**: Bluetooth tags running the [ATC_BLE_OEPL](https://github.com/atc1441/ATC_BLE_OEPL) firmware, reachable from a Bluetooth adapter or proxy (for example ESPHome). No Access Point is needed.
+  - **ATC tags**: Bluetooth tags running the ATC_BLE_OEPL firmware ([web flasher](https://atc1441.github.io/ATC_BLE_OEPL_Image_Upload.html)), reachable from a Bluetooth adapter or proxy (for example ESPHome). No Access Point is needed.
 
 Both can be used side by side.
 
