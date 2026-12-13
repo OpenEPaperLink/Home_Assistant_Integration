@@ -92,7 +92,7 @@ Firmware updates show up under **Settings → Updates**, like any other device's
 - **Access Point firmware**, from the repository set in the Access Point's **Update repository**.
 - **Radio firmware**, for Access Points with a separate radio chip.
 - **Tag firmware**, for tags with a published firmware image. Only one tag is updated at a time.
-- **ATC tag firmware**, sent over Bluetooth to ATC tags set up on their own. ATC tags that are only connected through an Access Point are not updated.
+- **ATC tag firmware**, sent over Bluetooth to ATC tags set up on their own. ATC tags that are only connected through an Access Point are not updated, and neither are tags running the Realtek firmware (ATC_RTL_BLE_OEPL): the published image is for Telink tags only.
 
 ## Actions
 

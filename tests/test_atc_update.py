@@ -15,11 +15,11 @@ from homeassistant.components.update import (
     ATTR_LATEST_VERSION,
     ATTR_UPDATE_PERCENTAGE,
 )
-from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN
+from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNKNOWN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
-from py_atc_ble_oepl import FIRMWARE_URL, MANUFACTURER_ID, ATCError, ATCFirmware
+from py_atc_ble_oepl import FIRMWARE_URL, MANUFACTURER_ID, ATCError, ATCFirmware, Chip
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
@@ -99,6 +99,53 @@ async def test_a_newer_published_firmware_is_offered(
     assert state.attributes[ATTR_INSTALLED_VERSION] == "006B"
     assert state.attributes[ATTR_LATEST_VERSION] == "007D"
     assert state.attributes["title"] == "ATC_BLE_OEPL"
+
+
+async def test_a_realtek_tag_is_offered_no_firmware(
+    hass: HomeAssistant,
+    atc_config_entry: MockConfigEntry,
+    mock_atc_tag: MagicMock,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """The published image is the Telink build; Realtek tags refuse it (#388)."""
+    mock_atc_tag.chip = Chip.REALTEK
+    aioclient_mock.get(FIRMWARE_URL, content=_image(0x88))
+    atc_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(atc_config_entry.entry_id)
+    await hass.async_block_till_done()
+    _advertise(atc_config_entry, 0x44)
+    await hass.async_block_till_done()
+
+    assert (
+        er.async_get(hass).async_get_entity_id(
+            Platform.UPDATE, DOMAIN, f"{atc_config_entry.entry_id}_firmware"
+        )
+        is None
+    )
+    assert aioclient_mock.call_count == 0
+
+
+async def test_a_realtek_tag_loses_the_entity_an_earlier_version_added(
+    hass: HomeAssistant,
+    atc_config_entry: MockConfigEntry,
+    mock_atc_tag: MagicMock,
+    aioclient_mock: AiohttpClientMocker,
+) -> None:
+    """4.0.2 and earlier added the entity to every ATC tag."""
+    atc_config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    stale = registry.async_get_or_create(
+        Platform.UPDATE,
+        DOMAIN,
+        f"{atc_config_entry.entry_id}_firmware",
+        config_entry=atc_config_entry,
+    )
+    mock_atc_tag.chip = Chip.REALTEK
+    await hass.config_entries.async_setup(atc_config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert registry.async_get(stale.entity_id) is None
+    assert hass.states.get(stale.entity_id) is None
 
 
 async def test_a_current_tag_is_up_to_date(

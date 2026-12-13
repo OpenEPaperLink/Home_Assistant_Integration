@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from oepl import APConfig, APInfo, OEPLConnectionError, Tag, TagType
-from py_atc_ble_oepl import MANUFACTURER_ID, DeviceCapabilities
+from py_atc_ble_oepl import MANUFACTURER_ID, Chip, DeviceCapabilities
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.open_epaper_link.const import (
@@ -327,6 +327,7 @@ def mock_atc_tag() -> Generator[MagicMock]:
     device.update_firmware = AsyncMock()
     # As a real HS 2.00" BWY reports it: screen type 5, "200 HS BWY SSD".
     device.device_config = MagicMock(screen_type=5, hw_type=0x67)
+    device.chip = Chip.TELINK
     module = "custom_components.open_epaper_link"
     with (
         patch(f"{module}.async_ble_device_from_address", return_value=MagicMock()),
