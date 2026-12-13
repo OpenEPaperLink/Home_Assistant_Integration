@@ -19,9 +19,10 @@ from homeassistant.components.update import (
     UpdateEntityDescription,
     UpdateEntityFeature,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import EntityCategory, Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from oepl import (
     OEPLError,
@@ -32,7 +33,7 @@ from oepl import (
     format_radio_version,
     format_tag_firmware_version,
 )
-from py_atc_ble_oepl import ATCError, ATCFirmware
+from py_atc_ble_oepl import ATCError, ATCFirmware, Chip
 
 from .atc_coordinator import (
     ATCConfigEntry,
@@ -75,6 +76,15 @@ async def async_setup_entry(
     if isinstance(entry.runtime_data, ATCRuntimeData):
         # Only over Bluetooth: an ATC tag an Access Point also lists gets no
         # update there, so one tag is never updated two ways.
+        if entry.runtime_data.device.chip is Chip.REALTEK:
+            # The published image is for Telink tags; Realtek ones get none.
+            # 4.0.2 and earlier offered it to them, so drop that entity.
+            registry = er.async_get(hass)
+            if entity_id := registry.async_get_entity_id(
+                Platform.UPDATE, DOMAIN, f"{entry.entry_id}_firmware"
+            ):
+                registry.async_remove(entity_id)
+            return
         firmware = await async_get_atc_firmware(hass)
         async_add_entities([ATCFirmwareUpdate(entry, firmware)])
         return
@@ -429,9 +439,10 @@ class TagFirmwareUpdate(OpenEPaperLinkTagEntity, UpdateEntity):
 class ATCFirmwareUpdate(ATCEntity, UpdateEntity):
     """The firmware of a tag running ATC firmware, updated over Bluetooth.
 
-    atc1441 publishes one image for every such tag. A tag that fails part way
-    through can need a wired flash to recover, so tags update one at a time,
-    together with those behind Access Points.
+    atc1441 publishes one image, for the Telink tags among them; tags running
+    the Realtek firmware (ATC_RTL_BLE_OEPL) have no such entity. A tag that
+    fails part way through can need a wired flash to recover, so tags update
+    one at a time, together with those behind Access Points.
     """
 
     _attr_device_class = UpdateDeviceClass.FIRMWARE
