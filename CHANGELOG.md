@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.3](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.2...4.0.3) (2026-12-13)
+
+
+### Bug Fixes
+
+* do not offer the Telink ATC firmware to Realtek tags ([e5a543a](https://github.com/OpenEPaperLink/Home_Assistant_Integration/commit/e5a543a2de6e40a010501f1c28d7c03957e528f1)), closes [#388](https://github.com/OpenEPaperLink/Home_Assistant_Integration/issues/388)
+
 ## [4.0.2](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.1...4.0.2) (2026-12-12)
 
 
