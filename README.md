@@ -83,6 +83,26 @@ An ATC tag's options have:
 
 Tags with buttons, NFC or GPIO get event entities (**Button**, **NFC**, **GPIO**) that fire when the tag wakes up for that reason. Use them as triggers in automations. Whether a tag has its buttons or GPIO wired cannot be read from the tag, so **Button** and **GPIO** start disabled and enable themselves on their first event.
 
+The **Display** of an Access Point with a touch screen has a **Touch** event, fired when a finger lands on the screen, with the position in the `x` and `y` attributes (in pixels of the display). It starts disabled and enables itself on the first touch. To use the display as a dashboard of tiles, work out the tile from `x` and `y` in the automation. For example, 2×2 tiles on a 480×480 display:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.display_touch  # the display's Touch entity
+    not_from: unavailable
+actions:
+  - variables:
+      tile: >-
+        {{ (trigger.to_state.attributes.y // 240) * 2
+           + trigger.to_state.attributes.x // 240 }}
+  - choose:
+      - conditions: "{{ tile == 0 }}"
+        sequence:
+          - action: light.toggle
+            target:
+              entity_id: light.kitchen
+```
+
 ATC tags also have a **Restart** event, fired when the tag boots or its watchdog resets it. ATC tags only report events with recent firmware; with older firmware they get no event entities.
 
 ### Firmware updates
