@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.0.4](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.3...4.0.4) (2026-12-14)
+
+
+### Bug Fixes
+
+* require odl-renderer 0.5.18 so icons are drawn without anti-aliasing ([c630c3b](https://github.com/OpenEPaperLink/Home_Assistant_Integration/commit/c630c3ba4a5b9eb8b7def3fa465f58220d3e138b))
+
 ## [4.0.3](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.2...4.0.3) (2026-12-13)
 
 
