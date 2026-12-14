@@ -81,7 +81,7 @@ An ATC tag's options have:
 
 ### Events
 
-Tags with buttons, NFC or GPIO get event entities (**Button**, **NFC**, **GPIO**) that fire when the tag wakes up for that reason. Use them as triggers in automations. Whether a tag has its buttons or GPIO wired cannot be read from the tag, so **Button** and **GPIO** start disabled and enable themselves on their first event.
+Tags with buttons, NFC or GPIO get event entities (**Button**, **NFC**, **GPIO**) that fire when the tag wakes up for that reason. Use them as triggers in automations. Whether a tag has its buttons or GPIO wired cannot be read from the tag, so **Button** and **GPIO** start disabled and enable themselves on their first event. The **Display** of an Access Point with a touch screen also has a **Button** event, for touches on its left and right half.
 
 ATC tags also have a **Restart** event, fired when the tag boots or its watchdog resets it. ATC tags only report events with recent firmware; with older firmware they get no event entities.
 
