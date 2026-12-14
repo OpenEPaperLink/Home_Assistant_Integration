@@ -530,7 +530,7 @@
         },
         "dither": {
           "name": "Dithering",
-          "description": "Algorithm used to reduce the image to the colours the tag can actually show. Ordered suits flat graphics; the error-diffusion algorithms suit photographs."
+          "description": "Algorithm used to reduce the image to the colours the tag can actually show. Ordered suits flat graphics; the error-diffusion algorithms suit photographs. Default: Ordered."
         },
         "refresh_type": {
           "name": "Refresh type",

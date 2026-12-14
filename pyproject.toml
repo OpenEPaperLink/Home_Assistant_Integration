@@ -22,7 +22,7 @@ dev = [
     "mypy==1.18.2",
     "ruff==0.16.2",
     # Runtime requirements, kept in sync with custom_components/open_epaper_link/manifest.json
-    "odl-renderer==0.5.15",
+    "odl-renderer==0.5.18",
     "py-atc-ble-oepl==1.1.3",
     "py-oepl[dither]==1.0.3",
 ]
