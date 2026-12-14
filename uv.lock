@@ -1618,17 +1618,17 @@ wheels = [
 
 [[package]]
 name = "odl-renderer"
-version = "0.5.15"
+version = "0.5.18"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
     { name = "pillow" },
+    { name = "python-resize-image" },
     { name = "qrcode", extra = ["pil"] },
-    { name = "resize-image" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1f/55/e0a1acb8213c9ea2c56addd1120d2ee8cd23396dd44455605f45ad1a18fb/odl_renderer-0.5.15.tar.gz", hash = "sha256:c5b0f96ea1603c386cfa54633ee13bfacdda061303acbb56c167d55cd40861c6", size = 1128401, upload-time = "2026-10-13T14:07:46.439Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/5e/b6/35e94f9a827f32d95a616401cab76e89bef3fb3e48cffeac81a1d4472307/odl_renderer-0.5.18.tar.gz", hash = "sha256:a3708e48d61fe175a591e64cae2684902e1dac505e4634dd840e22e9fbd78550", size = 1224419, upload-time = "2026-12-14T12:12:59.317Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d7/04/1c9411dc1590a0f19ee91ade49795ad98206126c88dd6854bb66f19cd288/odl_renderer-0.5.15-py3-none-any.whl", hash = "sha256:066d9df0ee50206a39ce919f0ecf1540df51db106d035eed96331529296879ab", size = 878608, upload-time = "2026-10-13T14:07:44.689Z" },
+    { url = "https://files.pythonhosted.org/packages/96/0c/621864834dff22bfe8c9c0e6f43c0ff4df8c827a6c7e430355ef74bb9d25/odl_renderer-0.5.18-py3-none-any.whl", hash = "sha256:b2ab3fa1eb3a8a2dd3ea4478763873ea320104679e1df130ab4b55769f4d40e0", size = 903450, upload-time = "2026-12-14T12:12:57.917Z" },
 ]
 
 [[package]]
@@ -1652,7 +1652,7 @@ dev = [
 [package.metadata.requires-dev]
 dev = [
     { name = "mypy", specifier = "==1.18.2" },
-    { name = "odl-renderer", specifier = "==0.5.15" },
+    { name = "odl-renderer", specifier = "==0.5.18" },
     { name = "py-atc-ble-oepl", specifier = "==1.1.3" },
     { name = "py-oepl", extras = ["dither"], specifier = "==1.0.3" },
     { name = "pytest-cov", specifier = "==7.1.0" },
@@ -2437,16 +2437,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/92/32/587625f91f9a0a3d8
 wheels = [
     { url = "https://files.pythonhosted.org/packages/97/ec/889fbc557727da0c34a33850950310240f2040f3b1955175fdb2b36a8910/requests_mock-1.12.1-py2.py3-none-any.whl", hash = "sha256:b1e37054004cdd5e56c84454cc7df12b25f90f382159087f4b6915aaeef39563", size = 27695, upload-time = "2024-03-29T03:54:27.64Z" },
 ]
-
-[[package]]
-name = "resize-image"
-version = "0.4.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "pillow" },
-    { name = "python-resize-image" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/d5/50/706da00af43892c7a9291710b3917441f616389a6ba9f9695d11161ea5d6/resize-image-0.4.0.tar.gz", hash = "sha256:9e526fc8a49429434b7257817eb347df02a1d10f7bf9df256886b93ce9bb21e3", size = 1970, upload-time = "2020-09-09T05:24:23.982Z" }
 
 [[package]]
 name = "respx"
