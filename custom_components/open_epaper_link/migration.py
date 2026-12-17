@@ -28,7 +28,7 @@ import logging
 import re
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import SOURCE_IGNORE, ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
@@ -38,6 +38,7 @@ from .const import (
     CONF_AP_MAC,
     CONF_DEVICE_TYPE,
     CONF_HOST,
+    CONF_MAC_ADDRESS,
     DOMAIN,
     REMOVED_SENSOR_KEYS,
 )
@@ -46,6 +47,7 @@ _LOGGER = logging.getLogger(__name__)
 
 # Pre-4.0 unique_id prefix for what are now called ATC tags.
 _LEGACY_ATC_PREFIX = "oepl_ble_"
+_ATC_MAC = re.compile(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}")
 
 # The title pre-4.0 gave an Access Point, which embedded the address it was
 # added at (config_flow.py:83 and :438 of that version). Matched loosely on
@@ -136,6 +138,56 @@ def async_migrate_entry_data(
 
     hass.config_entries.async_update_entry(entry, unique_id=unique_id, data=data)
     _LOGGER.debug("Migrated config entry data for %s", entry.entry_id)
+
+
+def atc_entry_address(entry: ConfigEntry[Any]) -> str | None:
+    """Return an ATC entry's formatted Bluetooth address, not an AP address."""
+    address = entry.data.get(CONF_MAC_ADDRESS)
+    # Ignoring a discovery stores no data. Only the explicit legacy ATC prefix
+    # identifies those entries as Bluetooth tags rather than Access Points.
+    if (
+        entry.source == SOURCE_IGNORE
+        and not entry.data
+        and entry.unique_id is not None
+        and entry.unique_id.startswith(_LEGACY_ATC_PREFIX)
+    ):
+        address = entry.unique_id.removeprefix(_LEGACY_ATC_PREFIX)
+    if (
+        CONF_HOST in entry.data
+        or not isinstance(address, str)
+        or _ATC_MAC.fullmatch(address) is None
+    ):
+        return None
+    return dr.format_mac(address)
+
+
+@callback
+def async_migrate_atc_entry_unique_id(
+    hass: HomeAssistant, entry: ConfigEntry[Any]
+) -> None:
+    """Use the same identity for configured ATC tags and Bluetooth discovery."""
+    formatted = atc_entry_address(entry)
+    if formatted is None or entry.unique_id == formatted:
+        return
+    identity = (entry.unique_id or "").removeprefix(_LEGACY_ATC_PREFIX)
+    if _ATC_MAC.fullmatch(identity) is None or dr.format_mac(identity) != formatted:
+        _LOGGER.warning(
+            "Cannot migrate ATC entry %s: unique ID does not match its stored address",
+            entry.entry_id,
+        )
+        return
+    for other in hass.config_entries.async_entries(DOMAIN, include_ignore=True):
+        if other.entry_id != entry.entry_id and (
+            other.unique_id == formatted or atc_entry_address(other) == formatted
+        ):
+            _LOGGER.warning(
+                "Cannot migrate ATC entry %s: identity conflict with entry %s; "
+                "leaving both entries unchanged",
+                entry.entry_id,
+                other.entry_id,
+            )
+            return
+    hass.config_entries.async_update_entry(entry, unique_id=formatted)
 
 
 @callback

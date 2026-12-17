@@ -151,6 +151,142 @@ async def test_atc_entry_keeps_its_own_identity(hass: HomeAssistant) -> None:
     assert "ap_mac" not in entry.data
 
 
+@pytest.mark.parametrize(("version", "minor"), [(4, 1), (5, 0), (5, 1)])
+@pytest.mark.parametrize(
+    "unique_id", [f"oepl_ble_{ATC_MAC}", ATC_MAC, dr.format_mac(ATC_MAC)]
+)
+async def test_atc_entry_identity_is_repaired_without_registry_changes(
+    hass: HomeAssistant, version: int, minor: int, unique_id: str
+) -> None:
+    """Repair an already-upgraded tag while preserving its device and entities."""
+    from custom_components.open_epaper_link import async_migrate_entry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        entry_id=ENTRY_ID,
+        title="Kitchen label",
+        unique_id=unique_id,
+        data={"mac_address": ATC_MAC},
+        options={"redraw_after_restart": True},
+        version=version,
+        minor_version=minor,
+    )
+    entry.add_to_hass(hass)
+    dev_reg = dr.async_get(hass)
+    ent_reg = er.async_get(hass)
+    device = dev_reg.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, f"{ENTRY_ID}_{ATC_MAC}")},
+        name="Kitchen label",
+    )
+    device = dev_reg.async_update_device(device.id, name_by_user="My kitchen display")
+    entity = ent_reg.async_get_or_create(
+        "sensor",
+        DOMAIN,
+        f"{ENTRY_ID}_temperature",
+        config_entry=entry,
+        device_id=device.id,
+        suggested_object_id="kitchen_label_temperature",
+    )
+
+    await async_migrate_entry(hass, entry)
+
+    assert entry.unique_id == dr.format_mac(ATC_MAC)
+    assert (entry.version, entry.minor_version) == (5, 2)
+    assert entry.title == "Kitchen label"
+    assert entry.data == {"mac_address": ATC_MAC}
+    assert entry.options == {"redraw_after_restart": True}
+    assert dev_reg.async_get(device.id) == device
+    assert ent_reg.async_get(entity.entity_id) == entity
+
+    await async_migrate_entry(hass, entry)
+    assert dev_reg.async_get(device.id) == device
+    assert ent_reg.async_get(entity.entity_id) == entity
+
+
+@pytest.mark.parametrize("other_unique_id", [dr.format_mac(ATC_MAC), ATC_MAC])
+async def test_atc_identity_collision_preserves_both_entries(
+    hass: HomeAssistant, other_unique_id: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An existing canonical or legacy entry must never be merged or replaced."""
+    from custom_components.open_epaper_link.migration import (
+        async_migrate_atc_entry_unique_id,
+    )
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"oepl_ble_{ATC_MAC}",
+        data={"mac_address": ATC_MAC},
+        version=5,
+    )
+    other = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=other_unique_id,
+        data={"mac_address": ATC_MAC},
+        version=5,
+    )
+    entry.add_to_hass(hass)
+    other.add_to_hass(hass)
+
+    async_migrate_atc_entry_unique_id(hass, entry)
+
+    assert entry.unique_id == f"oepl_ble_{ATC_MAC}"
+    assert other.unique_id == other_unique_id
+    assert hass.config_entries.async_entries(DOMAIN) == [entry, other]
+    assert "conflict" in caplog.text.lower()
+
+
+@pytest.mark.parametrize(
+    ("unique_id", "data"),
+    [
+        (f"oepl_ble_{ATC_MAC}", {}),
+        (f"oepl_ble_{ATC_MAC}", {"mac_address": "not-a-mac"}),
+        (f"oepl_ble_{ATC_MAC}", {"mac_address": 123}),
+        ("custom-identity", {"mac_address": ATC_MAC}),
+        ("oepl_ble_AA:BB:CC:DD:EE:02", {"mac_address": ATC_MAC}),
+        (None, {"mac_address": ATC_MAC}),
+        (AP_HOST, {"host": AP_HOST, "mac_address": ATC_MAC}),
+    ],
+)
+async def test_atc_identity_repair_leaves_unrecognised_data_alone(
+    hass: HomeAssistant, unique_id: str | None, data: dict
+) -> None:
+    """Do not guess an identity from malformed, contradictory or AP data."""
+    from custom_components.open_epaper_link.migration import (
+        async_migrate_atc_entry_unique_id,
+    )
+
+    entry = MockConfigEntry(domain=DOMAIN, unique_id=unique_id, data=data, version=5)
+    entry.add_to_hass(hass)
+
+    async_migrate_atc_entry_unique_id(hass, entry)
+
+    assert entry.unique_id == unique_id
+    assert entry.data == data
+
+
+@pytest.mark.parametrize(("version", "minor"), [(5, 2), (5, 3), (6, 0)])
+async def test_identity_migration_does_not_downgrade_newer_entries(
+    hass: HomeAssistant, version: int, minor: int
+) -> None:
+    """A current or newer entry is not remigrated by an older integration."""
+    from custom_components.open_epaper_link import async_migrate_entry
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"oepl_ble_{ATC_MAC}",
+        data={"mac_address": ATC_MAC},
+        version=version,
+        minor_version=minor,
+    )
+    entry.add_to_hass(hass)
+
+    await async_migrate_entry(hass, entry)
+
+    assert (entry.version, entry.minor_version) == (version, minor)
+    assert entry.unique_id == f"oepl_ble_{ATC_MAC}"
+
+
 async def test_entry_rekey_is_idempotent(hass: HomeAssistant) -> None:
     """A second run must not corrupt an already-migrated entry."""
     entry = MockConfigEntry(

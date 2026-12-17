@@ -19,6 +19,7 @@ from .atc_coordinator import ATCConfigEntry, ATCCoordinator, ATCRuntimeData
 from .const import CONF_HOST, CONF_MAC_ADDRESS, DOMAIN, SIGNAL_ENTRIES_CHANGED
 from .coordinator import APConfigEntry, APCoordinator
 from .migration import (
+    async_migrate_atc_entry_unique_id,
     async_migrate_entry_data,
     async_migrate_entry_title,
     async_migrate_registries,
@@ -177,15 +178,17 @@ async def async_migrate_entry(
     Only registry and stored-data changes happen here. Re-keying the entry onto
     the AP's MAC needs to talk to the AP, so it runs during setup instead.
     """
-    if entry.version >= 5:
+    if entry.version > 5 or (entry.version == 5 and entry.minor_version >= 2):
         return
 
     _LOGGER.debug(
         "Migrating config entry %s from version %s", entry.entry_id, entry.version
     )
-    async_migrate_entry_data(hass, entry, ap_mac=None)
-    async_migrate_registries(hass, entry)
-    hass.config_entries.async_update_entry(entry, version=5)
+    if entry.version < 5:
+        async_migrate_entry_data(hass, entry, ap_mac=None)
+        async_migrate_registries(hass, entry)
+    async_migrate_atc_entry_unique_id(hass, entry)
+    hass.config_entries.async_update_entry(entry, version=5, minor_version=2)
 
 
 async def _async_update_listener(

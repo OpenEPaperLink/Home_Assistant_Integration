@@ -46,6 +46,7 @@ from .const import (
     OPT_NFC_DEBOUNCE,
     OPT_REDRAW_AFTER_RESTART,
 )
+from .migration import async_migrate_atc_entry_unique_id, atc_entry_address
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ class OpenEPaperLinkConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for OpenEPaperLink."""
 
     VERSION = 5
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         """Initialise the flow."""
@@ -274,12 +276,25 @@ class OpenEPaperLinkConfigFlow(ConfigFlow, domain=DOMAIN):
     # Bluetooth discovery (ATC tags)
     # ------------------------------------------------------------------
 
+    @callback
+    def _async_atc_entry_is_configured(self) -> bool:
+        """Recognise configured ATC tags without probing or scheduling a reload."""
+        assert self.unique_id is not None
+        if self.hass.config_entries.async_entry_for_domain_unique_id(
+            DOMAIN, self.unique_id
+        ):
+            return True
+        for entry in self._async_current_entries(include_ignore=True):
+            if atc_entry_address(entry) == self.unique_id:
+                async_migrate_atc_entry_unique_id(self.hass, entry)
+                return True
+        return False
+
     async def async_step_bluetooth(
         self, discovery_info: BluetoothServiceInfoBleak
     ) -> ConfigFlowResult:
         """Handle a tag running ATC firmware seen over Bluetooth."""
         await self.async_set_unique_id(dr.format_mac(discovery_info.address))
-        self._abort_if_unique_id_configured()
 
         raw = discovery_info.manufacturer_data.get(MANUFACTURER_ID)
         if not raw:
@@ -298,6 +313,13 @@ class OpenEPaperLinkConfigFlow(ConfigFlow, domain=DOMAIN):
                 discovery_info.name,
             )
             return self.async_abort(reason="not_supported")
+
+        # Older ATC entries used an oepl_ble_ prefix, even after upgrading to
+        # version 5. Match their stored address without connecting to the tag.
+        # Do not use _abort_if_unique_id_configured here: it reloads entries
+        # in SETUP_RETRY, which would wake a tag during passive discovery.
+        if self._async_atc_entry_is_configured():
+            return self.async_abort(reason="already_configured")
 
         self._atc_address = discovery_info.address
         # The name only arrives in the scan response, so it is often missing.
@@ -318,7 +340,11 @@ class OpenEPaperLinkConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
 
         if user_input is not None:
+            if self._async_atc_entry_is_configured():
+                return self.async_abort(reason="already_configured")
             if await self._async_probe_atc(self._atc_address):
+                if self._async_atc_entry_is_configured():
+                    return self.async_abort(reason="already_configured")
                 return self.async_create_entry(
                     title=self._atc_name or self._atc_address,
                     data={CONF_MAC_ADDRESS: self._atc_address},
