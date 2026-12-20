@@ -1,5 +1,12 @@
 # Changelog
 
+## [4.1.0](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.4...4.1.0) (2026-12-20)
+
+
+### Features
+
+* draw icons from other icon sets in drawcustom ([8ff69b5](https://github.com/OpenEPaperLink/Home_Assistant_Integration/commit/8ff69b5e6b70e42acc41d7ecdc698d506e2dd36c)), closes [#157](https://github.com/OpenEPaperLink/Home_Assistant_Integration/issues/157)
+
 ## [4.0.4](https://github.com/OpenEPaperLink/Home_Assistant_Integration/compare/4.0.3...4.0.4) (2026-12-14)
 
 
