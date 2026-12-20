@@ -446,6 +446,9 @@
     "tag_command_failed": {
       "message": "The Access Point rejected the command for this tag: {error}."
     },
+    "icon_set_unavailable": {
+      "message": "Icon set {icon_set} could not be loaded: {reason}"
+    },
     "path_not_allowed": {
       "message": "{path} is not in an allowed directory. Add it to allowlist_external_dirs in your configuration."
     },

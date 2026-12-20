@@ -33,7 +33,7 @@
     "py_atc_ble_oepl"
   ],
   "requirements": [
-    "odl-renderer>=0.5.18,<0.6",
+    "odl-renderer[icons]>=0.5.19,<0.6",
     "py-atc-ble-oepl==1.1.3",
     "py-oepl[dither]==1.0.3"
   ],

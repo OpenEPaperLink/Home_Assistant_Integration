@@ -2,7 +2,7 @@
 
 `open_epaper_link.drawcustom` draws an image from a list of elements and sends it to one or more tags, either through their Access Point or directly to ATC tags over Bluetooth.
 
-> **The element reference lives in [odl-renderer](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.15/README.md).**
+> **The element reference lives in [odl-renderer](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.19/README.md).**
 > drawcustom renders the payload with the odl-renderer library, which defines every element type and the fields they share (`visible`, `rotation`, `mirror`, `pivot`, anchors, colours, coordinates). This page covers only what the integration adds: the action and its options, fonts, local files, templates and plots of Home Assistant history.
 
 <!-- Keep the odl-renderer links on this page in sync with the odl-renderer pin in manifest.json. -->
@@ -13,6 +13,7 @@
 - [Options](#options)
 - [Colours](#colours)
 - [Element types](#element-types)
+- [Icon sets](#icon-sets)
 - [Fonts](#fonts)
 - [Local files](#local-files)
 - [Plots](#plots)
@@ -67,7 +68,7 @@ Calls written for 3.x keep working: the old numeric `dither` (`0`, `1`, `2`) and
 
 ## Colours
 
-Colours are given by name (`black`, `white`, `red`, `yellow`, `gray`, …), shortcut (`b`, `w`, `r`, `y`), halftone (`half_red`, `hr`, …) or hex (`"#FF0000"`). The full list is in the [odl-renderer colour reference](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.15/README.md#colors).
+Colours are given by name (`black`, `white`, `red`, `yellow`, `gray`, …), shortcut (`b`, `w`, `r`, `y`), halftone (`half_red`, `hr`, …) or hex (`"#FF0000"`). The full list is in the [odl-renderer colour reference](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.19/README.md#colors).
 
 Use `accent` (or `a`, `half_accent`, `ha`) to draw in the tag's accent colour. It becomes red or yellow depending on the tag, which keeps one payload working on both. On a black and white tag, `accent` is black.
 
@@ -85,7 +86,7 @@ Use `accent` (or `a`, `half_accent`, `ha`) to draw in the tag's accent colour. I
 
 ## Element types
 
-The integration passes elements to odl-renderer unchanged. See the [odl-renderer element reference](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.15/README.md#element-types) for every field.
+The integration passes elements to odl-renderer unchanged. See the [odl-renderer element reference](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.19/README.md#element-types) for every field.
 
 | Type                | Purpose                                                                |
 |---------------------|------------------------------------------------------------------------|
@@ -98,7 +99,7 @@ The integration passes elements to odl-renderer unchanged. See the [odl-renderer
 | `circle`            | Circle                                                                 |
 | `ellipse`           | Ellipse                                                                |
 | `arc`               | Arc or pie slice                                                       |
-| `icon`              | Material Design Icon                                                   |
+| `icon`              | Icon from Material Design Icons or another [icon set](#icon-sets)      |
 | `icon_sequence`     | Row of icons                                                           |
 | `dlimg`             | Image from a URL, a local file or embedded data                        |
 | `qrcode`            | QR code                                                                |
@@ -107,7 +108,54 @@ The integration passes elements to odl-renderer unchanged. See the [odl-renderer
 | `diagram`           | Bar chart with labelled axes                                           |
 | `debug_grid`        | Coordinate grid for laying out a payload                               |
 
-Every element also takes `visible`, `rotation`, `mirror` and `pivot`, and positions can be given in pixels or percent with an [anchor](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.15/README.md#anchor).
+Every element also takes `visible`, `rotation`, `mirror` and `pivot`, and positions can be given in pixels or percent with an [anchor](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.19/README.md#anchor).
+
+## Icon sets
+
+Icons are not limited to Material Design Icons. Put the prefix of another icon set in front of the icon name, exactly as you would for `mdi:`:
+
+```yaml
+- type: icon
+  value: phu:eggs            # Custom Brand Icons
+  x: 20
+  y: 20
+  size: 48
+- type: icon
+  value: simple-icons:homeassistant
+  x: 90
+  y: 20
+  size: 48
+- type: icon_sequence
+  icons:
+    - mdi:home
+    - maki:cafe
+    - fa6-solid:house
+  x: 20
+  y: 90
+  size: 24
+```
+
+Nothing has to be installed or configured. The prefix is the name of the set on [Iconify](https://icon-sets.iconify.design/), which publishes more than 200 icon sets. Open a set there and the prefix is the last part of its address, for example `maki` in `icon-sets.iconify.design/maki/`.
+
+`phu:` is the one exception: it is the prefix the [Custom Brand Icons](https://github.com/elax46/custom-brand-icons) dashboard plugin uses in Home Assistant, and it works here under the same name. You do not need that plugin installed for it.
+
+**The first use of an icon set takes a few seconds longer**, because the set is downloaded and prepared. After that it is kept, also across restarts, and no longer needs an internet connection. It is stored in Home Assistant's cache folder and is not part of your backups.
+
+**Not every icon can be used.** A tag draws an icon as a single flat shape, so only icons drawn as filled shapes in one colour work.
+
+| Works | Does not work |
+|---|---|
+| Filled icon sets such as Material Symbols, Font Awesome Solid, Simple Icons, Bootstrap Icons, Custom Brand Icons | Sets drawn as outlines, such as Lucide and most of Tabler |
+| Logos in one brand colour. They are drawn in the `color` you set, not the brand colour | Icons with several colours, gradients or shading, such as colour emoji |
+
+**If something goes wrong**
+
+| Message | Meaning |
+|---|---|
+| `Icon set ... could not be loaded` | The set does not exist under that prefix, or it could not be downloaded. Check the prefix on Iconify and your internet connection. Nothing is sent to the tag. |
+| `Icon '...' not found in icon set '...'` | The set has no icon of that name, or that icon is one of the kinds that cannot be used. |
+
+In an `icon_sequence`, an icon that cannot be found is skipped and the others close the gap.
 
 ## Fonts
 
@@ -181,7 +229,7 @@ homeassistant:
       line_style: dashed
 ```
 
-The series, axis and legend options are in the [odl-renderer plot reference](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.15/README.md#plot). Entities excluded from the recorder have no history to plot.
+The series, axis and legend options are in the [odl-renderer plot reference](https://github.com/OpenDisplay/odl-renderer/blob/odl-renderer-v0.5.19/README.md#plot). Entities excluded from the recorder have no history to plot.
 
 ## Templates
 

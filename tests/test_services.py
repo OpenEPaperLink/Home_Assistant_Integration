@@ -15,11 +15,12 @@ import pytest
 import yaml
 from epaper_dithering import DitherMode
 from homeassistant.core import HomeAssistant, State
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.util import dt as dt_util
+from odl_renderer import IconPath, IconSet, IconSetLoadError, build_icon_font
 from oepl import LUT, LEDPattern
 from PIL import Image as PILImage
 from PIL.Image import Image
@@ -898,5 +899,158 @@ async def test_an_image_in_an_allowed_folder_is_drawn(
         },
         blocking=True,
     )
+
+    mock_client.upload_image.assert_awaited_once()
+
+
+# ---------------------------------------------------------------------------
+# Icon sets
+# ---------------------------------------------------------------------------
+
+
+async def _tag_device_id(hass: HomeAssistant, ap_config_entry) -> str:
+    """Set the Access Point up and return its tag's device id."""
+    ap_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(ap_config_entry.entry_id)
+    await hass.async_block_till_done()
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, f"{ap_config_entry.entry_id}_{TAG_MAC}"), ap_config_entry.entry_id
+    )
+    assert device is not None
+    return device.id
+
+
+def _icon(value: object) -> dict:
+    return {"type": "icon", "value": value, "x": 10, "y": 10, "size": 48}
+
+
+@pytest.fixture
+def mock_render():
+    """Stand in for the renderer, returning a frame of the fixture tag's size."""
+    with patch(
+        "custom_components.open_epaper_link.services.generate_image",
+        AsyncMock(return_value=PILImage.new("RGB", (296, 128), "white")),
+    ) as render:
+        yield render
+
+
+@pytest.fixture
+def mock_load_icon_set():
+    """Stand in for downloading and building an icon set."""
+    with patch(
+        "custom_components.open_epaper_link.services.load_iconify_set",
+        AsyncMock(side_effect=lambda prefix, *_args, **_kwargs: f"set:{prefix}"),
+    ) as load:
+        yield load
+
+
+async def test_drawcustom_loads_the_icon_sets_a_payload_names(
+    hass: HomeAssistant, ap_config_entry, mock_client, mock_render, mock_load_icon_set
+) -> None:
+    """Every icon prefix other than mdi is loaded and handed to the renderer.
+
+    phu is the prefix the Custom Brand Icons dashboard plugin uses in Home
+    Assistant; Iconify publishes the same set as cbi (#157).
+    """
+    device_id = await _tag_device_id(hass, ap_config_entry)
+    payload = [
+        _icon("phu:eggs"),
+        _icon("simple-icons:homeassistant"),
+        _icon("home"),
+        {
+            "type": "icon_sequence",
+            "icons": ["mdi:home", "maki:cafe", "phu:chicken"],
+            "x": 0,
+            "y": 0,
+            "size": 24,
+        },
+        {"type": "text", "value": "not:an-icon", "x": 0, "y": 0},
+    ]
+
+    await _draw(hass, device_id, payload=payload, **{"dry-run": True})
+
+    loaded = {call.args[0]: call.args[1] for call in mock_load_icon_set.await_args_list}
+    assert set(loaded) == {"cbi", "simple-icons", "maki"}
+    assert set(loaded.values()) == {hass.config.cache_path("odl_renderer", "icon_sets")}
+    assert mock_load_icon_set.await_count == 3
+    assert mock_render.await_args.kwargs["icon_sets"] == {
+        "phu": "set:cbi",
+        "simple-icons": "set:simple-icons",
+        "maki": "set:maki",
+    }
+
+
+async def test_drawcustom_with_only_mdi_icons_loads_nothing(
+    hass: HomeAssistant, ap_config_entry, mock_client, mock_render, mock_load_icon_set
+) -> None:
+    """A payload without other icon sets never touches the network for them."""
+    device_id = await _tag_device_id(hass, ap_config_entry)
+
+    await _draw(
+        hass,
+        device_id,
+        payload=[_icon("mdi:home"), _icon("home"), *_text_payload()],
+        **{"dry-run": True},
+    )
+
+    mock_load_icon_set.assert_not_awaited()
+    assert mock_render.await_args.kwargs["icon_sets"] == {}
+
+
+async def test_drawcustom_reports_an_icon_set_that_cannot_be_loaded(
+    hass: HomeAssistant, ap_config_entry, mock_client, mock_render, mock_load_icon_set
+) -> None:
+    """A set that is missing or cannot be downloaded fails the call by name."""
+    device_id = await _tag_device_id(hass, ap_config_entry)
+    mock_load_icon_set.side_effect = IconSetLoadError(
+        "Icon set 'nope' not found on Iconify"
+    )
+
+    with pytest.raises(HomeAssistantError) as err:
+        await _draw(hass, device_id, payload=[_icon("nope:thing")])
+
+    assert err.value.translation_key == "icon_set_unavailable"
+    assert err.value.translation_placeholders == {
+        "icon_set": "nope",
+        "reason": "Icon set 'nope' not found on Iconify",
+    }
+    mock_render.assert_not_awaited()
+    mock_client.upload_image.assert_not_awaited()
+
+
+@pytest.mark.parametrize("value", ["Not A Prefix:x", ":x", 123, None, ["a:b"]])
+async def test_drawcustom_leaves_malformed_icon_values_to_the_renderer(
+    hass: HomeAssistant, ap_config_entry, mock_client, mock_render, value: object
+) -> None:
+    """A value that cannot name an icon set is not an icon set error.
+
+    The renderer reports it as an unknown icon, like any other bad value.
+    """
+    device_id = await _tag_device_id(hass, ap_config_entry)
+
+    with patch(
+        "custom_components.open_epaper_link.services.load_iconify_set",
+        AsyncMock(side_effect=ValueError("Invalid Iconify prefix")),
+    ):
+        await _draw(hass, device_id, payload=[_icon(value)], **{"dry-run": True})
+
+    assert mock_render.await_args.kwargs["icon_sets"] == {}
+
+
+async def test_drawcustom_draws_an_icon_from_a_loaded_set(
+    hass: HomeAssistant, ap_config_entry, mock_client
+) -> None:
+    """End to end with the real renderer: an icon from another set is sent."""
+    device_id = await _tag_device_id(hass, ap_config_entry)
+    font, index = build_icon_font({"square": IconPath(0, 0, 24, 24, "M2 2h20v20H2z")})
+
+    with patch(
+        "custom_components.open_epaper_link.services.load_iconify_set",
+        AsyncMock(return_value=IconSet(font, index)),
+    ):
+        await _draw(hass, device_id, payload=[_icon("shapes:square")])
+        # An icon the set does not have is the renderer's error, as for MDI.
+        with pytest.raises(ValueError, match="'missing' not found in icon set"):
+            await _draw(hass, device_id, payload=[_icon("shapes:missing")])
 
     mock_client.upload_image.assert_awaited_once()
