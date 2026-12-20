@@ -10,7 +10,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
-from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_DHCP, SOURCE_USER
+from homeassistant.config_entries import (
+    SOURCE_BLUETOOTH,
+    SOURCE_DHCP,
+    SOURCE_IGNORE,
+    SOURCE_USER,
+    ConfigEntryDisabler,
+    ConfigEntryState,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
@@ -262,6 +269,211 @@ async def test_bluetooth_discovery(
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"] == {CONF_MAC_ADDRESS: ATC_ADDRESS}
+
+
+@pytest.mark.parametrize("unique_id", [f"oepl_ble_{ATC_ADDRESS}", ATC_ADDRESS])
+@pytest.mark.parametrize("disabled_by", [None, ConfigEntryDisabler.USER])
+@pytest.mark.parametrize("source", [SOURCE_BLUETOOTH, SOURCE_IGNORE])
+async def test_bluetooth_adopts_a_legacy_atc_entry(
+    hass: HomeAssistant,
+    unique_id: str,
+    disabled_by: ConfigEntryDisabler | None,
+    source: str,
+) -> None:
+    """Discovery recognises an upgraded tag without adding a second entry."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Kitchen label",
+        unique_id=unique_id,
+        data={CONF_MAC_ADDRESS: ATC_ADDRESS},
+        version=5,
+        minor_version=1,
+        disabled_by=disabled_by,
+        source=source,
+    )
+    entry.add_to_hass(hass)
+
+    with patch("custom_components.open_epaper_link.config_flow.ATCDevice") as device:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=_atc_service_info()
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert hass.config_entries.async_entries(DOMAIN) == [entry]
+    assert entry.unique_id == dr.format_mac(ATC_ADDRESS)
+    assert entry.title == "Kitchen label"
+    assert entry.data == {CONF_MAC_ADDRESS: ATC_ADDRESS}
+    assert entry.disabled_by is disabled_by
+    assert entry.source == source
+    device.assert_not_called()
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_bluetooth_discovery_does_not_reload_a_retrying_tag(
+    hass: HomeAssistant, legacy: bool
+) -> None:
+    """Rediscovery must not wake a tag by scheduling another setup attempt."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"oepl_ble_{ATC_ADDRESS}" if legacy else dr.format_mac(ATC_ADDRESS),
+        data={CONF_MAC_ADDRESS: ATC_ADDRESS},
+        version=5,
+    )
+    entry.add_to_hass(hass)
+    entry.mock_state(hass, ConfigEntryState.SETUP_RETRY, reason="Tag asleep")
+    with (
+        patch.object(hass.config_entries, "async_schedule_reload") as reload_entry,
+        patch("custom_components.open_epaper_link.config_flow.ATCDevice") as device,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=_atc_service_info()
+        )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    reload_entry.assert_not_called()
+    device.assert_not_called()
+
+
+@pytest.mark.parametrize("invalid", ["missing_data", "malformed_data", "wrong_name"])
+async def test_bluetooth_invalid_discovery_does_not_rekey_an_entry(
+    hass: HomeAssistant, invalid: str
+) -> None:
+    """Validate advertisements before adopting a legacy entry at that address."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"oepl_ble_{ATC_ADDRESS}",
+        data={CONF_MAC_ADDRESS: ATC_ADDRESS},
+        version=5,
+    )
+    entry.add_to_hass(hass)
+    info = _atc_service_info(name="Not an ATC tag" if invalid == "wrong_name" else "")
+    if invalid == "missing_data":
+        info.manufacturer_data.clear()
+    elif invalid == "malformed_data":
+        info.manufacturer_data[MANUFACTURER_ID] = b"\x00"
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "not_supported"
+    assert entry.unique_id == f"oepl_ble_{ATC_ADDRESS}"
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_bluetooth_confirm_rechecks_existing_entries(
+    hass: HomeAssistant,
+    mock_setup_entry: AsyncMock,
+    mock_atc_reachable: MagicMock,
+    legacy: bool,
+) -> None:
+    """A tag configured after discovery must not be added again on confirm."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=_atc_service_info()
+    )
+    assert result["type"] is FlowResultType.FORM
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"oepl_ble_{ATC_ADDRESS}" if legacy else dr.format_mac(ATC_ADDRESS),
+        data={CONF_MAC_ADDRESS: ATC_ADDRESS},
+        version=5,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert hass.config_entries.async_entries(DOMAIN) == [entry]
+    mock_atc_reachable.__aenter__.assert_not_called()
+
+
+async def test_bluetooth_confirm_rechecks_after_the_probe(
+    hass: HomeAssistant, mock_setup_entry: AsyncMock
+) -> None:
+    """Do not duplicate an entry that appeared while confirmation was awaiting BLE."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=_atc_service_info()
+    )
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"oepl_ble_{ATC_ADDRESS}",
+        data={CONF_MAC_ADDRESS: ATC_ADDRESS},
+        version=5,
+    )
+
+    async def probe(_address: str) -> bool:
+        entry.add_to_hass(hass)
+        return True
+
+    with patch(
+        "custom_components.open_epaper_link.config_flow."
+        "OpenEPaperLinkConfigFlow._async_probe_atc",
+        side_effect=probe,
+    ):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert hass.config_entries.async_entries(DOMAIN) == [entry]
+
+
+@pytest.mark.parametrize("other_unique_id", [dr.format_mac(ATC_ADDRESS), ATC_ADDRESS])
+async def test_bluetooth_discovery_does_not_merge_existing_duplicates(
+    hass: HomeAssistant, other_unique_id: str
+) -> None:
+    """Suppress another discovery without choosing which existing entry to keep."""
+    entries = [
+        MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=unique_id,
+            data={CONF_MAC_ADDRESS: ATC_ADDRESS},
+            version=5,
+        )
+        for unique_id in (f"oepl_ble_{ATC_ADDRESS}", other_unique_id)
+    ]
+    for entry in entries:
+        entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=_atc_service_info()
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert [e.unique_id for e in entries] == [
+        f"oepl_ble_{ATC_ADDRESS}",
+        other_unique_id,
+    ]
+    assert hass.config_entries.async_entries(DOMAIN) == entries
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_bluetooth_discovery_recognises_an_ignored_entry_without_data(
+    hass: HomeAssistant, legacy: bool
+) -> None:
+    """HA stores ignored discoveries with empty data, not a mac_address field."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=f"oepl_ble_{ATC_ADDRESS}" if legacy else dr.format_mac(ATC_ADDRESS),
+        data={},
+        source=SOURCE_IGNORE,
+        version=5,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=_atc_service_info()
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.unique_id == dr.format_mac(ATC_ADDRESS)
+    assert entry.data == {}
+    assert entry.source == SOURCE_IGNORE
 
 
 async def test_bluetooth_discovery_names_unnamed_tags(
