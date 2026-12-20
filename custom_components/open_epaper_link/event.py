@@ -1,4 +1,4 @@
-"""Event entities for tag button, NFC and GPIO wake-ups.
+"""Event entities for tag button, NFC and GPIO wake-ups, and display touches.
 
 Replaces the pre-4.0 device triggers and their custom bus event.
 
@@ -10,6 +10,9 @@ sufficient alone:
   electrically at boot and a button is not detectable that way.
 - NFC comes from the capability bits, because ``options`` has no NFC token at
   all across any published tag type.
+- Touch is only reported for the Access Point's own display, over the WebSocket
+  rather than as a wake-up. Nothing says whether the display has a touch
+  screen, so it gets the entity disabled, like a button.
 
 ``options`` is also a statement about the model rather than the individual
 unit -- the M2 and M3 series declare button support broadly while many units
@@ -20,6 +23,7 @@ enable themselves the first time a real event arrives.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components.event import EventEntity, EventEntityDescription
 from homeassistant.const import Platform
@@ -55,11 +59,15 @@ EVENT_TYPES: tuple[TagEventDescription, ...] = (
     ),
     TagEventDescription(key="nfc", event_types=["nfc"]),
     TagEventDescription(key="gpio", event_types=["gpio"], speculative=True),
+    # Fired with the x and y of the touch, in display pixels.
+    TagEventDescription(key="touch", event_types=["touch"], speculative=True),
 )
 
 
 def _supported(coordinator: APCoordinator, mac: str, key: str) -> bool:
     """Whether *mac* should have an event entity of kind *key*."""
+    if key == "touch":
+        return coordinator.is_ap_display(mac)
     if key == "gpio":
         # No tag type or capability bit describes GPIO wake-up. The Access
         # Point's built-in display never wakes up, so it is never one.
@@ -138,9 +146,11 @@ class TagEvent(OpenEPaperLinkTagEntity, EventEntity):
         super().async_entity_id_changed(old_entity_id)
 
     @callback
-    def _handle_interaction(self, event_type: str) -> None:
+    def _handle_interaction(
+        self, event_type: str, attributes: dict[str, Any] | None = None
+    ) -> None:
         """Record an interaction of our kind."""
         if event_type not in (self.entity_description.event_types or ()):
             return
-        self._trigger_event(event_type)
+        self._trigger_event(event_type, attributes)
         self.async_write_ha_state()

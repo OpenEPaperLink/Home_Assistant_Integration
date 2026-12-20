@@ -136,6 +136,8 @@ class APCoordinator(DataUpdateCoordinator[dict[str, Tag]]):
         # rendered something itself.
         self._previews: dict[str, bytes] = {}
         self._last_trigger: dict[tuple[str, str], datetime] = {}
+        # Whether a finger is on the Access Point's display.
+        self._touching = False
 
     # ------------------------------------------------------------------
     # Options
@@ -216,6 +218,7 @@ class APCoordinator(DataUpdateCoordinator[dict[str, Tag]]):
             self.client.on_ap_status(self._handle_ap_status),
             self.client.on_connection_change(self._handle_connection_change),
             self.client.on_ap_item(self._handle_ap_item),
+            self.client.on_touch(self._handle_touch),
             # A sibling entry loading or unloading changes which of us owns a
             # mesh tag, and that is not something the AP tells us about.
             async_dispatcher_connect(
@@ -424,6 +427,8 @@ class APCoordinator(DataUpdateCoordinator[dict[str, Tag]]):
         if connected == self.online:
             return
         self.online = connected
+        # A release sent while the socket was down never arrives.
+        self._touching = False
         if not connected:
             _LOGGER.warning("Lost connection to AP at %s", self.host)
         else:
@@ -432,6 +437,36 @@ class APCoordinator(DataUpdateCoordinator[dict[str, Tag]]):
                 self.hass, self._async_refresh_ap_info_after_boot(), "oepl_ap_info"
             )
         self.async_update_listeners()
+
+    @callback
+    def _handle_touch(self, touch: dict[str, Any]) -> None:
+        """Fire a touch event when a finger lands on the Access Point's display.
+
+        The Access Point streams the touch points every 50 ms while a finger
+        is down, also while it moves, and sends ``count`` 0 once all fingers
+        have left. Only the first message of a touch is an event.
+        """
+        points = touch.get("points") or []
+        if not touch.get("count") or not points:
+            self._touching = False
+            return
+        if self._touching:
+            return
+        self._touching = True
+        point = points[0]
+        try:
+            position = {"x": int(point["x"]), "y": int(point["y"])}
+        except KeyError, TypeError, ValueError:
+            _LOGGER.debug("Ignoring a touch without a position: %s", touch)
+            return
+        mac = ap_display_mac(self.ap_mac)
+        self._async_enable_speculative_entity(mac, "touch")
+        async_dispatcher_send(
+            self.hass,
+            f"{SIGNAL_TAG_INTERACTION}_{self.config_entry.entry_id}_{mac}",
+            "touch",
+            position,
+        )
 
     @callback
     def _handle_ap_item(self, item: Any) -> None:

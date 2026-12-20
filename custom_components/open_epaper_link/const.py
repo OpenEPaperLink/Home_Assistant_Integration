@@ -31,9 +31,10 @@ OPT_CUSTOM_FONT_DIRS: Final = "custom_font_dirs"
 DEFAULT_BUTTON_DEBOUNCE: Final = 0.5
 DEFAULT_NFC_DEBOUNCE: Final = 1.0
 
-# Dispatched when a tag reports a button, NFC or GPIO wake-up. Consumed by the
-# event platform. The pre-4.0 integration fired a custom bus event for device
-# triggers instead; event entities replace both.
+# Dispatched when a tag reports a button, NFC or GPIO wake-up, or the Access
+# Point's display is touched. Consumed by the event platform. The pre-4.0
+# integration fired a custom bus event for device triggers instead; event
+# entities replace both.
 SIGNAL_TAG_INTERACTION: Final = f"{DOMAIN}_tag_interaction"
 # The same for a tag running ATC firmware, read from its advertisements.
 SIGNAL_ATC_WAKE: Final = f"{DOMAIN}_atc_wake"

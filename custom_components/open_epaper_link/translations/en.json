@@ -395,6 +395,22 @@
           }
         }
       },
+      "touch": {
+        "name": "Touch",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "touch": "Touch"
+            }
+          },
+          "x": {
+            "name": "X"
+          },
+          "y": {
+            "name": "Y"
+          }
+        }
+      },
       "nfc": {
         "name": "NFC",
         "state_attributes": {
