@@ -117,7 +117,7 @@ The older `open_epaper_link.force_refresh`, `clear_pending`, `reboot_tag`, `scan
 
 - Text with multiple fonts and styles
 - Shapes (rectangles, circles, lines)
-- Icons from Material Design Icons
+- Icons from Material Design Icons and [other icon sets](docs/drawcustom/supported_types.md#icon-sets), such as Custom Brand Icons (`phu:`)
 - QR codes
 - Images from URLs
 - Plots of Home Assistant sensor data
