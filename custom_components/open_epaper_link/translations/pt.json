@@ -8,17 +8,34 @@
           "host": "Host ou IP"
         }
       },
+      "bluetooth_confirm": {
+        "title": "Adicionar etiqueta",
+        "description": "Pretende adicionar a etiqueta {name} ({address})?"
+      },
       "user": {
+        "title": "Ligar a um ponto de acesso",
+        "description": "Os pontos de acesso costumam ser encontrados automaticamente. Adicione um pelo endereço apenas se não for possível descobri-lo, por exemplo numa VLAN separada.",
         "data": {
           "host": "Host ou IP"
         },
         "data_description": {
           "host": "Nome do host ou IP do ponto de acesso OpenEPaperLink."
         }
+      },
+      "discovery_confirm": {
+        "title": "Adicionar ponto de acesso",
+        "description": "Pretende adicionar o ponto de acesso {name} em {host}?"
       }
     },
-    "abort": {
+    "error": {
       "cannot_connect": "Falha ao conectar ao ponto de acesso descoberto. Verifique se o dispositivo está online e acessível na rede."
+    },
+    "abort": {
+      "already_configured": "Este ponto de acesso já está configurado",
+      "cannot_connect": "Falha ao conectar ao ponto de acesso descoberto. Verifique se o dispositivo está online e acessível na rede.",
+      "reconfigure_successful": "Endereço atualizado",
+      "wrong_ap": "Esse endereço pertence a outro ponto de acesso. Adicione-o como uma nova entrada.",
+      "not_supported": "Este dispositivo Bluetooth não é uma etiqueta OpenEPaperLink"
     }
   },
   "options": {
@@ -27,13 +44,24 @@
         "title": "Gestão de Etiquetas",
         "data": {
           "blacklisted_tags": "Etiquetas na Lista Negra",
+          "hide_oepl_content_tags": "Ocultar etiquetas com conteúdo do ponto de acesso",
           "button_debounce": "Tempo de Debounce do Botão (segundos)",
           "nfc_debounce": "Tempo de Debounce NFC (segundos)"
         },
         "data_description": {
           "blacklisted_tags": "Tags para ocultar; tags na lista negra não serão atualizadas nem disparam serviços.",
+          "hide_oepl_content_tags": "Mostrar apenas as etiquetas cujo conteúdo seja Home Assistant, Imagem estática ou Não configurado. As etiquetas que mostram conteúdo criado pelo próprio ponto de acesso, como a meteorologia ou um calendário, ficam de fora e acompanham as mudanças do modo de conteúdo. O ecrã do próprio ponto de acesso é sempre mostrado.",
           "button_debounce": "Atraso antes de aceitar outro acionamento do botão (segundos).",
           "nfc_debounce": "Atraso antes de aceitar outro toque NFC (segundos)."
+        }
+      },
+      "atc": {
+        "title": "Gestão de Etiquetas",
+        "data": {
+          "redraw_after_restart": "Redesenhar após reiniciar"
+        },
+        "data_description": {
+          "redraw_after_restart": "Quando a etiqueta anunciar que perdeu a última imagem que lhe foi enviada, por exemplo depois de reiniciar, enviar essa imagem novamente. Só é possível reenviar imagens desenhadas desde que o Home Assistant arrancou."
         }
       }
     }
@@ -64,6 +92,178 @@
       },
       "tag_alias": {
         "name": "Alias"
+      },
+      "repo": {
+        "name": "Repositório de atualizações"
+      }
+    },
+    "select": {
+      "channel": {
+        "name": "Canal",
+        "state": {
+          "auto": "Automático",
+          "11": "11",
+          "15": "15",
+          "20": "20",
+          "25": "25",
+          "26": "26"
+        }
+      },
+      "led": {
+        "name": "Brilho do LED RGB",
+        "state": {
+          "off": "Desligado",
+          "10": "10%",
+          "25": "25%",
+          "50": "50%",
+          "75": "75%",
+          "100": "100%"
+        }
+      },
+      "tft": {
+        "name": "Brilho do TFT",
+        "state": {
+          "off": "Desligado",
+          "10": "10%",
+          "25": "25%",
+          "50": "50%",
+          "75": "75%",
+          "100": "100%"
+        }
+      },
+      "maxsleep": {
+        "name": "Suspensão máxima",
+        "state": {
+          "shortest": "Mais curta (40 s)",
+          "5": "5 min",
+          "10": "10 min",
+          "30": "30 min",
+          "60": "1 hora"
+        }
+      },
+      "lock": {
+        "name": "Bloquear inventário de etiquetas",
+        "state": {
+          "open": "Aberto: aceitar qualquer etiqueta",
+          "locked": "Bloqueado: rejeitar etiquetas novas",
+          "learning": "Aprendizagem: aceitar apenas etiquetas a arrancar"
+        }
+      },
+      "discovery": {
+        "name": "Método de descoberta",
+        "state": {
+          "multicast": "Multicast",
+          "broadcast": "Broadcast"
+        }
+      },
+      "wifipower": {
+        "name": "Potência do Wi-Fi",
+        "state": {
+          "2_0": "2.0 dBm",
+          "5_0": "5.0 dBm",
+          "7_0": "7.0 dBm",
+          "8_5": "8.5 dBm",
+          "11_0": "11.0 dBm",
+          "13_0": "13.0 dBm",
+          "15_0": "15.0 dBm",
+          "17_0": "17.0 dBm",
+          "18_5": "18.5 dBm",
+          "19_0": "19.0 dBm",
+          "19_5": "19.5 dBm"
+        }
+      },
+      "language": {
+        "name": "Idioma",
+        "state": {
+          "en": "English",
+          "nl": "Nederlands",
+          "de": "Deutsch",
+          "no": "Norsk",
+          "fr": "Français",
+          "cz": "Čeština",
+          "sk": "Slovenčina",
+          "pl": "Polski",
+          "es": "Español",
+          "sv": "Svenska",
+          "dk": "Dansk",
+          "et": "Eesti"
+        }
+      },
+      "subghzchannel": {
+        "name": "Canal sub-GHz",
+        "state": {
+          "disabled": "Desativado",
+          "100": "864.000 MHz (Europa)",
+          "101": "865.006 MHz (Europa)",
+          "102": "866.014 MHz (Europa)",
+          "103": "867.020 MHz (Europa)",
+          "104": "868.027 MHz (Europa)",
+          "105": "869.034 MHz (Europa)",
+          "200": "903.000 MHz (EUA)",
+          "201": "907.027 MHz (EUA)",
+          "202": "911.054 MHz (EUA)",
+          "203": "915.083 MHz (EUA)",
+          "204": "919.110 MHz (EUA)",
+          "205": "923.138 MHz (EUA)"
+        }
+      },
+      "sleeptime1": {
+        "name": "Horas de silêncio a partir de",
+        "state": {
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
+      },
+      "sleeptime2": {
+        "name": "Horas de silêncio até",
+        "state": {
+          "00": "00:00",
+          "01": "01:00",
+          "02": "02:00",
+          "03": "03:00",
+          "04": "04:00",
+          "05": "05:00",
+          "06": "06:00",
+          "07": "07:00",
+          "08": "08:00",
+          "09": "09:00",
+          "10": "10:00",
+          "11": "11:00",
+          "12": "12:00",
+          "13": "13:00",
+          "14": "14:00",
+          "15": "15:00",
+          "16": "16:00",
+          "17": "17:00",
+          "18": "18:00",
+          "19": "19:00",
+          "20": "20:00",
+          "21": "21:00",
+          "22": "22:00",
+          "23": "23:00"
+        }
       }
     },
     "sensor": {
@@ -182,6 +382,51 @@
         "name": "Reiniciar"
       }
     },
+    "event": {
+      "button": {
+        "name": "Botão",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "button1": "Botão 1",
+              "button2": "Botão 2",
+              "button3": "Botão 3"
+            }
+          }
+        }
+      },
+      "nfc": {
+        "name": "NFC",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "nfc": "Lido"
+            }
+          }
+        }
+      },
+      "gpio": {
+        "name": "GPIO",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "gpio": "Acionado"
+            }
+          }
+        }
+      },
+      "restart": {
+        "name": "Reinício",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "boot": "Arrancou",
+              "watchdog": "Reposição pelo watchdog"
+            }
+          }
+        }
+      }
+    },
     "update": {
       "firmware": {
         "name": "Firmware"
@@ -195,6 +440,36 @@
     "ap_cannot_connect": {
       "message": "Não foi possível conectar ao AP em {host}: {error}."
     },
+    "ap_command_failed": {
+      "message": "O ponto de acesso rejeitou o comando: {error}."
+    },
+    "tag_command_failed": {
+      "message": "O ponto de acesso rejeitou o comando para esta etiqueta: {error}."
+    },
+    "icon_set_unavailable": {
+      "message": "Não foi possível carregar o conjunto de ícones {icon_set}: {reason}"
+    },
+    "path_not_allowed": {
+      "message": "{path} não está numa pasta permitida. Adicione-a a allowlist_external_dirs na sua configuração."
+    },
+    "unknown_tag_type": {
+      "message": "O ponto de acesso não tem uma definição de tipo de etiqueta para {mac}, por isso o tamanho do ecrã é desconhecido."
+    },
+    "no_tags_targeted": {
+      "message": "Não foi indicada nenhuma etiqueta OpenEPaperLink como destino."
+    },
+    "no_led_segments": {
+      "message": "Nenhum grupo de cores do LED foi ativado; defina um número de piscas acima de zero em pelo menos um."
+    },
+    "image_size_mismatch": {
+      "message": "A imagem para a etiqueta {mac} não corresponde ao tamanho que o ecrã espera, por isso o ponto de acesso iria mostrá-la como ruído: {error}"
+    },
+    "atc_not_in_range": {
+      "message": "Neste momento não é possível contactar a etiqueta {address} por Bluetooth. Estas etiquetas ficam em suspensão entre anúncios, por isso pode simplesmente ainda não estar acordada."
+    },
+    "atc_failed": {
+      "message": "Não foi possível desenhar na etiqueta {address} por Bluetooth: {error}"
+    },
     "release_check_failed": {
       "message": "Não foi possível verificar as versões do firmware: {error}."
     },
@@ -203,6 +478,166 @@
     },
     "no_release": {
       "message": "Não foi encontrada nenhuma versão de firmware para este Access Point."
+    }
+  },
+  "selector": {
+    "dither": {
+      "options": {
+        "none": "Nenhum",
+        "burkes": "Burkes",
+        "ordered": "Ordenado",
+        "floyd_steinberg": "Floyd-Steinberg",
+        "atkinson": "Atkinson",
+        "stucki": "Stucki",
+        "sierra": "Sierra",
+        "sierra_lite": "Sierra Lite",
+        "jarvis_judice_ninke": "Jarvis, Judice & Ninke",
+        "dizzy": "Dizzy"
+      }
+    },
+    "refresh_type": {
+      "options": {
+        "adaptive": "Adaptativa (recomendado)",
+        "full": "Atualização completa sempre",
+        "fast": "Rápida",
+        "fast_no_red": "Rápida, sem vermelho"
+      }
+    }
+  },
+  "issues": {
+    "deprecated_action": {
+      "title": "{action} está obsoleta",
+      "description": "A ação {action} faz o mesmo que uma das entidades de botão da integração e será removida numa versão futura.\n\nEm cada automatização ou script que a chame, substitua-a pela ação `button.press` com destino na entidade de botão correspondente da etiqueta ou do ponto de acesso. Indique as próprias entidades de botão como destino: premir todos os botões de um dispositivo ou área também premiria os botões de reinício.\n\nEste problema desaparece quando o Home Assistant reiniciar."
+    },
+    "deprecated_refresh_tag_types": {
+      "title": "{action} já não é necessária",
+      "description": "As definições de hardware das etiquetas passam a ser obtidas do ponto de acesso sempre que falte uma, por isso a ação {action} não faz nada e será removida numa versão futura.\n\nRemova-a de cada automatização ou script que a chame.\n\nEste problema desaparece quando o Home Assistant reiniciar."
+    }
+  },
+  "services": {
+    "drawcustom": {
+      "name": "Desenhar imagem personalizada",
+      "description": "Desenha numa ou mais etiquetas uma imagem construída a partir de uma lista de elementos.",
+      "fields": {
+        "payload": {
+          "name": "Payload",
+          "description": "Os elementos a desenhar, por ordem. Consulte a documentação para ver os tipos de elementos disponíveis e as respetivas opções."
+        },
+        "background": {
+          "name": "Cor de fundo",
+          "description": "Cor com que preencher o ecrã antes de desenhar."
+        },
+        "rotate": {
+          "name": "Rotação",
+          "description": "Graus para rodar a imagem final. É aplicada antes do envio, para que o payload possa ser disposto de lado numa etiqueta montada dessa forma. A rotação configurada na própria etiqueta continua a ser aplicada por cima."
+        },
+        "dither": {
+          "name": "Pontilhado",
+          "description": "Algoritmo usado para reduzir a imagem às cores que a etiqueta consegue mostrar. O Ordenado adequa-se a gráficos simples; os algoritmos de difusão de erro adequam-se a fotografias. Predefinição: Ordenado."
+        },
+        "refresh_type": {
+          "name": "Tipo de atualização",
+          "description": "Como a etiqueta se redesenha. Deixe sem definir para manter o tipo de atualização definido para a etiqueta no ponto de acesso. A Adaptativa usa atualizações rápidas e faz uma atualização completa por noite para limpar imagens fantasma, o que gasta muito menos bateria do que fazer sempre uma atualização completa."
+        },
+        "ttl": {
+          "name": "Tempo de vida",
+          "description": "Quanto tempo a etiqueta fica em suspensão antes de voltar a comunicar. Aplica-se uma vez, depois desta atualização. Um valor longo significa que não pode voltar a atualizar a etiqueta até esse tempo passar."
+        },
+        "dry-run": {
+          "name": "Simulação",
+          "description": "Gerar a imagem e mostrá-la na entidade de imagem da etiqueta sem a enviar para a etiqueta."
+        }
+      }
+    },
+    "setled": {
+      "name": "Definir padrão do LED",
+      "description": "Faz piscar o LED nas etiquetas que o têm. Até três grupos de cores são reproduzidos à vez, e o padrão completo repete-se.",
+      "fields": {
+        "mode": {
+          "name": "Modo",
+          "description": "Fazer piscar o padrão ou parar um que esteja em curso."
+        },
+        "brightness": {
+          "name": "Brilho",
+          "description": "Quanto tempo o LED fica aceso em cada pisca. Um valor mais alto é mais brilhante e gasta mais bateria."
+        },
+        "repeats": {
+          "name": "Repetições",
+          "description": "Quantas vezes o padrão completo é reproduzido."
+        },
+        "color1": {
+          "name": "Cor 1",
+          "description": "Cor do primeiro grupo."
+        },
+        "flash_speed1": {
+          "name": "Velocidade do pisca 1",
+          "description": "Duração de cada pisca no primeiro grupo."
+        },
+        "flash_count1": {
+          "name": "Número de piscas 1",
+          "description": "Quantas vezes o primeiro grupo pisca. Zero salta o grupo."
+        },
+        "delay1": {
+          "name": "Atraso 1",
+          "description": "Pausa depois do primeiro grupo."
+        },
+        "color2": {
+          "name": "Cor 2",
+          "description": "Cor do segundo grupo."
+        },
+        "flash_speed2": {
+          "name": "Velocidade do pisca 2",
+          "description": "Duração de cada pisca no segundo grupo."
+        },
+        "flash_count2": {
+          "name": "Número de piscas 2",
+          "description": "Quantas vezes o segundo grupo pisca. Zero salta o grupo."
+        },
+        "delay2": {
+          "name": "Atraso 2",
+          "description": "Pausa depois do segundo grupo."
+        },
+        "color3": {
+          "name": "Cor 3",
+          "description": "Cor do terceiro grupo."
+        },
+        "flash_speed3": {
+          "name": "Velocidade do pisca 3",
+          "description": "Duração de cada pisca no terceiro grupo."
+        },
+        "flash_count3": {
+          "name": "Número de piscas 3",
+          "description": "Quantas vezes o terceiro grupo pisca. Zero salta o grupo."
+        },
+        "delay3": {
+          "name": "Atraso 3",
+          "description": "Pausa depois do terceiro grupo."
+        }
+      }
+    },
+    "clear_pending": {
+      "name": "Limpar atualização pendente (obsoleto)",
+      "description": "Obsoleto: prima antes o botão \"Limpar Atualizações Pendentes\" do dispositivo. Descarta uma atualização que a etiqueta ainda não recebeu."
+    },
+    "force_refresh": {
+      "name": "Forçar atualização (obsoleto)",
+      "description": "Obsoleto: prima antes o botão \"Forçar Atualização de Conteúdo\" do dispositivo. Faz a etiqueta redesenhar a imagem atual."
+    },
+    "reboot_tag": {
+      "name": "Reiniciar etiqueta (obsoleto)",
+      "description": "Obsoleto: prima antes o botão \"Reiniciar\" do dispositivo. Reinicia a etiqueta."
+    },
+    "scan_channels": {
+      "name": "Analisar canais (obsoleto)",
+      "description": "Obsoleto: prima antes o botão \"Analisar Canais\" do dispositivo. Faz a etiqueta procurar novamente um ponto de acesso nos canais de rádio."
+    },
+    "reboot_ap": {
+      "name": "Reiniciar ponto de acesso (obsoleto)",
+      "description": "Obsoleto: prima antes o botão \"Reiniciar\" do dispositivo. Reinicia o ponto de acesso."
+    },
+    "refresh_tag_types": {
+      "name": "Atualizar tipos de etiqueta (obsoleto)",
+      "description": "Obsoleto e não faz nada: as definições de hardware das etiquetas são obtidas do ponto de acesso sempre que falte uma."
     }
   }
 }
